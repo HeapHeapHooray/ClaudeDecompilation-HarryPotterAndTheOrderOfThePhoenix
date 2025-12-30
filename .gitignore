@@ -1,0 +1,88 @@
+# ============================================================================
+# .gitignore for Harry Potter Decompilation Project
+# ============================================================================
+
+# Game executable (binary file, too large for git)
+hp.exe
+
+# Claude-related files/directories
+.claude/
+.claude
+
+# Ghidra project files (large binary database files)
+ghidra_project/
+*.gpr
+*.lock
+*.lock~
+
+# Ghidra analysis data
+*.rep/
+*.rep
+
+# Visual Studio / MSVC files (if compiling the decompiled code)
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.exp
+*.suo
+*.user
+*.sdf
+*.opensdf
+*.vcxproj.user
+.vs/
+Debug/
+Release/
+x64/
+x86/
+
+# Build artifacts
+*.o
+*.a
+*.so
+*.dylib
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+*.bak
+*.old
+
+# Decompilation working files
+*.i64
+*.idb
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# IDA Pro files (if used)
+*.i64
+*.idb
+
+# Binary Ninja files (if used)
+*.bndb
+
+# Radare2 files (if used)
+*.r2/
+
+# Notes and scratch files
+notes.txt
+scratch/
+temp/
