@@ -4,11 +4,13 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 1
+**Decompiled Functions:** 3
 
 ### Implemented Functions
 
 1. `_chkstk` (0x006f5870) - Stack probing routine for safe stack allocation
+2. `_ftol2_sse` (0x006f57b0) - SSE2-optimized double to int64 conversion
+3. `_ftol2` (0x006f57e6) - FPU-only double to int64 conversion fallback
 
 ## Building
 

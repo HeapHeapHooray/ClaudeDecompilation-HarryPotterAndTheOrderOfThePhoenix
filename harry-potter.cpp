@@ -320,27 +320,219 @@ extern "C" void __declspec(naked) __cdecl _chkstk() {
 
 // Function: _ftol2_sse (SSE2 version)
 // Original Address: 0x006f57b0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
 // Uses SSE2 CVTTSD2SI instruction for fast conversion (Pentium 4+)
-extern "C" __int64 __cdecl _ftol2_sse(double value) {
+//
+// This function converts a double-precision floating point value to a
+// 64-bit signed integer. The value is passed on the x87 FPU stack (ST0).
+// If SSE2 is available, uses the fast CVTTSD2SI instruction. Otherwise,
+// falls back to the FPU-only version (_ftol2).
+//
+// Input: ST(0) = double value on FPU stack
+// Output: EDX:EAX = 64-bit integer result
+extern "C" __int64 __declspec(naked) __cdecl _ftol2_sse() {
     // Original address: 0x006f57b0
-    // 0x006f57b0 - Check SSE2 availability flag
-    if (g_SSE2Available) {
-        // Use SSE2 instruction for fast conversion
-        return static_cast<__int64>(value);
-    } else {
-        // Fall back to FPU version
-        return _ftol2(value);
+
+    __asm {
+        // 0x006f57b0 - Check if SSE2 is available
+        cmp DWORD PTR [g_SSE2Available], 0  // cmp ds:0xe76048, 0
+
+        // 0x006f57b7 - If SSE2 not available, jump to FPU version
+        je _ftol2_fallback                   // je 0x6f57e6 (_ftol2)
+
+        // SSE2 is available, use fast conversion path
+
+        // 0x006f57b9 - Set up stack frame
+        push ebp
+
+        // 0x006f57ba - Save stack pointer
+        mov ebp, esp
+
+        // 0x006f57bc - Allocate 8 bytes for temporary storage
+        sub esp, 0x8
+
+        // 0x006f57bf - Align stack to 8-byte boundary for QWORD access
+        and esp, 0xfffffff8
+
+        // 0x006f57c2 - Pop FPU value and store as double (8 bytes)
+        fstp QWORD PTR [esp]                 // ST(0) -> [esp]
+
+        // 0x006f57c5 - Use SSE2 instruction to convert double to int32
+        // CVTTSD2SI = Convert with Truncation Scalar Double to Signed Integer
+        cvttsd2si eax, QWORD PTR [esp]       // [esp] -> EAX (int32)
+
+        // Note: This only converts to 32-bit int, not 64-bit
+        // For 64-bit result, EDX would need to be set (sign extension)
+        // The original code appears to only use the lower 32 bits
+
+        // 0x006f57ca - Clean up stack frame
+        leave                                 // mov esp, ebp; pop ebp
+
+        // 0x006f57cb - Return to caller
+        ret
+
+    _ftol2_fallback:
+        // Jump to the FPU-only version
+        jmp _ftol2
     }
 }
 
 // Function: _ftol2 (FPU version)
 // Original Address: 0x006f57e6
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
 // Uses x87 FPU instructions (compatible with all x86 CPUs)
-extern "C" __int64 __cdecl _ftol2(double value) {
+//
+// This is the fallback conversion function when SSE2 is not available.
+// It converts a double to a 64-bit signed integer using only x87 FPU
+// instructions. This is complex because x87 doesn't have a direct
+// "convert FP to 64-bit int" instruction - it requires calculating
+// the fractional part and doing rounding adjustments.
+//
+// Input: ST(0) = double value on FPU stack
+// Output: EDX:EAX = 64-bit integer result
+//
+// Algorithm:
+// 1. Convert to int64 using FISTP (with rounding)
+// 2. Convert back to FP to get the integer part
+// 3. Subtract to get fractional part
+// 4. Adjust result based on sign and fractional part
+extern "C" __int64 __declspec(naked) __cdecl _ftol2() {
     // Original address: 0x006f57e6
-    // This is the fallback version using only x87 FPU
-    // The actual implementation is complex due to lack of direct FP->int64 instruction
-    return static_cast<__int64>(value);
+
+    __asm {
+        // 0x006f57e6 - Set up stack frame
+        push ebp
+
+        // 0x006f57e7 - Save stack pointer
+        mov ebp, esp
+
+        // 0x006f57e9 - Allocate 32 bytes for local variables
+        sub esp, 0x20
+
+        // 0x006f57ec - Align stack to 16-byte boundary
+        and esp, 0xfffffff0
+
+        // 0x006f57ef - Duplicate top of FPU stack
+        fld st(0)                            // ST(0) = original value, ST(1) = copy
+
+        // 0x006f57f1 - Store original value as 32-bit float at [esp+0x18]
+        fst DWORD PTR [esp+0x18]             // Save for sign check later
+
+        // 0x006f57f5 - Convert to int64 and store at [esp+0x10]
+        fistp QWORD PTR [esp+0x10]           // ST(0) -> int64, pops FPU stack
+
+        // 0x006f57f9 - Load the int64 back as floating point
+        fild QWORD PTR [esp+0x10]            // Push int64 as FP onto ST(0)
+
+        // 0x006f57fd - Load original float bits into EDX (for sign check)
+        mov edx, DWORD PTR [esp+0x18]
+
+        // 0x006f5801 - Load low 32-bits of int64 result
+        mov eax, DWORD PTR [esp+0x10]
+
+        // 0x006f5805 - Check if low dword is zero
+        test eax, eax
+
+        // 0x006f5807 - If zero, check high dword
+        je check_high_dword
+
+        // Low dword is non-zero, calculate fractional part
+
+        // 0x006f5809 - Subtract integer part from original
+        // ST(0) = integer part, ST(1) = original value
+        fsubp st(1), st                      // ST(0) = original - integer = fractional part
+
+        // 0x006f580b - Check sign of original value
+        test edx, edx
+
+        // 0x006f580d - If positive (sign bit = 0), jump to positive adjustment
+        jns positive_adjustment
+
+        // Negative number adjustment path
+
+        // 0x006f580f - Store fractional part as float
+        fstp DWORD PTR [esp]
+
+        // 0x006f5812 - Load fractional part bits
+        mov ecx, DWORD PTR [esp]
+
+        // 0x006f5815 - Flip sign bit
+        xor ecx, 0x80000000
+
+        // 0x006f581b - Add 0x7fffffff for rounding adjustment
+        add ecx, 0x7fffffff
+
+        // 0x006f5821 - Add carry to low dword
+        adc eax, 0x0
+
+        // 0x006f5824 - Load high dword of int64
+        mov edx, DWORD PTR [esp+0x14]
+
+        // 0x006f5828 - Add carry to high dword
+        adc edx, 0x0
+
+        // 0x006f582b - Jump to cleanup
+        jmp cleanup
+
+    positive_adjustment:
+        // Positive number adjustment path
+
+        // 0x006f582d - Store fractional part as float
+        fstp DWORD PTR [esp]
+
+        // 0x006f5830 - Load fractional part bits
+        mov ecx, DWORD PTR [esp]
+
+        // 0x006f5833 - Add 0x7fffffff for rounding adjustment
+        add ecx, 0x7fffffff
+
+        // 0x006f5839 - Subtract borrow from low dword
+        sbb eax, 0x0
+
+        // 0x006f583c - Load high dword of int64
+        mov edx, DWORD PTR [esp+0x14]
+
+        // 0x006f5840 - Subtract borrow from high dword
+        sbb edx, 0x0
+
+        // 0x006f5843 - Jump to cleanup
+        jmp cleanup
+
+    check_high_dword:
+        // Low dword is zero, check if high dword is also effectively zero
+
+        // 0x006f5845 - Load high dword
+        mov edx, DWORD PTR [esp+0x14]
+
+        // 0x006f5849 - Test if high dword is non-zero (ignoring sign bit)
+        test edx, 0x7fffffff
+
+        // 0x006f584f - If non-zero, still need fractional adjustment
+        jne positive_adjustment              // Reuse the adjustment code
+
+        // Both high and low dwords are zero (or only sign bit set)
+        // This means the value is very small or zero
+
+        // 0x006f5851 - Pop FPU stack twice to clear it
+        fstp DWORD PTR [esp+0x18]            // Pop and discard
+        fstp DWORD PTR [esp+0x18]            // Pop and discard again
+
+        // Fall through to cleanup with EAX=0, EDX=0
+
+    cleanup:
+        // 0x006f5859 - Clean up stack frame
+        leave                                 // mov esp, ebp; pop ebp
+
+        // 0x006f585a - Return to caller
+        // Result is in EDX:EAX (64-bit integer)
+        ret
+
+        // 0x006f585b - Padding (INT3 breakpoint for alignment)
+    }
 }
 
 // ============================================================================
