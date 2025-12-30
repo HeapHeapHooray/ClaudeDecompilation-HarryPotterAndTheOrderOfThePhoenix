@@ -220,21 +220,94 @@ void __cdecl InitSecurityCookie() {
 // Function: _chkstk / _alloca_probe
 // Original Address: 0x006f5870
 //
+// WELL DEFINED FUNCTION, NOT A STUB
+//
 // This function ensures stack pages are committed before use. Windows uses
 // "guard pages" to grow the stack on demand. When allocating large stack
 // buffers, we must "probe" each 4KB page to trigger the guard page mechanism
 // and commit the memory. Skipping this can cause stack overflow exceptions.
 //
 // This is the compiler-generated helper for _alloca() and large local arrays.
+//
+// Input: EAX = number of bytes to allocate on stack
+// Output: ESP adjusted down by EAX bytes, all pages committed
+//
+// How it works:
+// 1. Calculates target stack address (current ESP - allocation size)
+// 2. Checks for stack overflow (would go below valid stack range)
+// 3. Starting from current page, touches each 4KB page down to target
+// 4. Touching a guard page commits it and moves the guard page down
+// 5. Finally adjusts ESP to the new stack position
 // ============================================================================
 
-extern "C" void __cdecl _chkstk() {
+extern "C" void __declspec(naked) __cdecl _chkstk() {
     // Original address: 0x006f5870
-    // Note: This is normally provided by the CRT, but we're implementing it here
 
-    // This would normally be implemented in assembly
-    // For a compilable version, we'll declare it as extern and let the linker find it
-    // The actual implementation probes stack pages in 4KB increments
+    __asm {
+        // 0x006f5870 - Save ECX register (we'll use it for calculations)
+        push ecx
+
+        // 0x006f5871 - Get current stack pointer (after the push)
+        lea ecx, [esp+0x4]          // ECX = current ESP (before push)
+
+        // 0x006f5875 - Calculate target stack address
+        sub ecx, eax                // ECX = target address (ESP - allocation size)
+
+        // 0x006f5877 - Check for stack underflow
+        sbb eax, eax                // If borrow occurred (underflow), EAX = 0xFFFFFFFF, else 0
+
+        // 0x006f5879 - Invert: if underflow, EAX = 0, else EAX = 0xFFFFFFFF
+        not eax
+
+        // 0x006f587b - Mask target address (becomes 0 if underflow occurred)
+        and ecx, eax                // ECX = valid target or 0
+
+        // 0x006f587d - Get current stack pointer
+        mov eax, esp
+
+        // 0x006f587f - Align to 4KB page boundary (PAGE_SIZE = 0x1000 = 4096)
+        and eax, 0xfffff000         // EAX = current page boundary
+
+    probe_loop:
+        // 0x006f5884 - Compare target address with current page
+        cmp ecx, eax
+
+        // 0x006f5886 - If target is below current page, need to probe more pages
+        jb probe_next_page
+
+        // Target reached! Finalize the stack allocation
+
+        // 0x006f5888 - Move target to EAX
+        mov eax, ecx
+
+        // 0x006f588a - Restore ECX register
+        pop ecx
+
+        // 0x006f588b - Swap ESP with EAX (sets new stack pointer, returns old in EAX)
+        xchg esp, eax               // ESP = new stack pointer, EAX = old ESP
+
+        // 0x006f588c - Get return address from old stack location
+        mov eax, DWORD PTR [eax]
+
+        // 0x006f588e - Store return address at new stack location
+        mov DWORD PTR [esp], eax
+
+        // 0x006f5891 - Return to caller with new stack pointer
+        ret
+
+    probe_next_page:
+        // 0x006f5892 - Move to next page (4KB = 0x1000 bytes)
+        sub eax, 0x1000
+
+        // 0x006f5897 - Touch the page to trigger guard page mechanism
+        // This commits the page and moves the guard page down one page
+        test DWORD PTR [eax], eax   // Read from page (any access works)
+
+        // 0x006f5899 - Loop back to check if we've reached target
+        jmp probe_loop
+
+        // 0x006f589b - Padding/alignment (INT3 breakpoint for debugging)
+    }
 }
 
 // ============================================================================

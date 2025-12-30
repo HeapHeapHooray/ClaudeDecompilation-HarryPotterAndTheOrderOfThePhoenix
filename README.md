@@ -1,0 +1,60 @@
+# Harry Potter and the Order of the Phoenix - Decompilation Project
+
+This project contains decompiled C++ code from `hp.exe`, the Harry Potter and the Order of the Phoenix game executable.
+
+## Progress
+
+**Decompiled Functions:** 1
+
+### Implemented Functions
+
+1. `_chkstk` (0x006f5870) - Stack probing routine for safe stack allocation
+
+## Building
+
+The project uses Zig as a cross-compiler to target 32-bit Windows (x86) with GUI subsystem:
+
+```bash
+make
+```
+
+Note: Compilation environment setup may be required (MinGW-w64 or Windows SDK headers).
+
+## Project Structure
+
+- `harry-potter.cpp` - Main decompiled source code
+- `hp.exe` - Original game executable (not included in repository)
+- `Makefile` - Build configuration
+- `AGENT-INSTRUCTIONS.txt` - Development workflow instructions
+
+## Original Binary Information
+
+- **Binary:** hp.exe
+- **Base Address:** 0x00400000
+- **Entrypoint:** 0x006f5793
+- **Architecture:** Intel 80386 (x86)
+- **Platform:** Microsoft Windows
+- **Subsystem:** GUI
+
+## Libraries Used
+
+The original game links with:
+- **KERNEL32.dll** - Windows API
+- **USER32.dll** - Windows UI
+- **GDI32.dll** - Graphics Device Interface
+- **d3d9.dll** - Direct3D 9
+- **DINPUT8.dll** - DirectInput 8
+- **XINPUT1_3.dll** - XInput
+- **DSOUND.dll** - DirectSound
+- **MSVCR80.dll** - Visual C++ 2005 Runtime
+- **MSVCP80.dll** - Visual C++ 2005 STL
+- **hpexhdlr.dll** - Custom exception handler
+
+## Notes
+
+This decompilation project focuses on understanding and preserving the game's CRT initialization and startup code. Each function includes:
+- Original address in hp.exe
+- Detailed comments explaining assembly instructions
+- Implementation notes
+
+The code is structured to be compilable and linkable against standard Windows libraries.
