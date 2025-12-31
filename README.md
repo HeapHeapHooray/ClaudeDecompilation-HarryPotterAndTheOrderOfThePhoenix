@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 27
+**Decompiled Functions:** 29
 
 ### Implemented Functions
 
@@ -36,16 +36,18 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 17. `GetD3DDeviceManager` (0x00eb5c3e) - Returns D3D device manager singleton pointer with lazy initialization
 18. `InitD3DDeviceManager` (0x00612f00) - Initializes D3D device manager structure (constructor pattern)
 19. `CleanupD3DDeviceManager` (0x007b5640) - Cleanup function for D3D device manager (destructor pattern)
-20. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-21. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-22. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+20. `InitDirect3D9` (0x0067bb30) - Creates Direct3D9 interface and enumerates display adapters/modes
+21. `CompareDisplayModes` (0x0067ba90) - qsort comparison function for sorting display modes
+22. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+23. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+24. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-23. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-24. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-25. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-26. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-27. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+25. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+26. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+27. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+28. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+29. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 ## Current Implementation Status
 

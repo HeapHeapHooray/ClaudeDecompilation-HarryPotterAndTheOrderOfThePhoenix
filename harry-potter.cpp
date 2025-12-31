@@ -32,11 +32,13 @@
 #include <ctype.h>
 #include <string>
 #include <sstream>
+#include <d3d9.h>
 
 // Link with Windows libraries
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "d3d9.lib")
 
 // Disable MSVC runtime checks for this file (we're implementing the CRT)
 #pragma runtime_checks("", off)
@@ -991,6 +993,44 @@ int MainGameLoop() {
 }
 
 // ============================================================================
+// DIRECT3D9 INITIALIZATION STRUCTURES AND GLOBALS
+// ============================================================================
+// The game uses Direct3D 9 for rendering. This section contains structures
+// and globals for D3D9 initialization, adapter enumeration, and display modes.
+// ============================================================================
+
+// D3D9 Display Mode Structure (matches D3DDISPLAYMODE)
+struct D3DDisplayMode {
+    UINT Width;          // +0x00 - Screen width in pixels
+    UINT Height;         // +0x04 - Screen height in pixels
+    UINT RefreshRate;    // +0x08 - Refresh rate in Hz
+    D3DFORMAT Format;    // +0x0C - Pixel format
+};
+
+// D3D9 Adapter Information Structure (0x584 bytes total)
+// This stores information about each graphics adapter (GPU) in the system
+struct D3DAdapterInfo {
+    D3DADAPTER_IDENTIFIER9 identifier;  // +0x000 - Adapter identification (driver, device name, etc.)
+    BYTE padding1[0x44C - sizeof(D3DADAPTER_IDENTIFIER9)]; // Pad to offset 0x44C
+    DWORD modeCount;                     // +0x44C - Number of display modes in pModes array
+    D3DDisplayMode* pModes;              // +0x450 - Pointer to array of display modes
+    DWORD deviceType;                    // +0x454 - Device type (1 = HAL hardware acceleration available)
+    BYTE padding2[0x584 - 0x458];        // Pad to total size 0x584
+};
+
+// Global Direct3D9 interface pointer
+// Original address: 0x00bf1928
+IDirect3D9* g_pDirect3D9 = nullptr;
+
+// Global adapter information array
+// Original address: 0x00bf19a8
+D3DAdapterInfo* g_pAdapterInfo = nullptr;
+
+// Number of adapters (GPUs) in the system
+// Original address: 0x00bf19a0
+UINT g_AdapterCount = 0;
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1177,6 +1217,228 @@ void* __cdecl GetD3DDeviceManager() {
 
     // 0x00eb5c61 - Return pointer to the device manager instance
     return &g_D3DDeviceManagerInstance;
+}
+
+// ============================================================================
+// Function: CompareDisplayModes
+// Original Address: 0x0067ba90
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Comparison function for qsort() to sort display modes.
+// Sorts by: Refresh Rate (descending), then Width (ascending), then Height (ascending)
+//
+// Parameters:
+//   param_1 - Pointer to first D3DDisplayMode
+//   param_2 - Pointer to second D3DDisplayMode
+//
+// Returns:
+//   -1 if mode1 < mode2, 0 if equal, 1 if mode1 > mode2
+// ============================================================================
+
+int __cdecl CompareDisplayModes(const void* param_1, const void* param_2) {
+    // Original address: 0x0067ba90
+
+    const D3DDisplayMode* mode1 = (const D3DDisplayMode*)param_1;
+    const D3DDisplayMode* mode2 = (const D3DDisplayMode*)param_2;
+
+    // First sort by refresh rate (descending - higher refresh rates first)
+    if (mode2->RefreshRate < mode1->RefreshRate) {
+        return -1;
+    }
+    if (mode1->RefreshRate < mode2->RefreshRate) {
+        return 1;
+    }
+
+    // Then sort by width (ascending)
+    if (mode1->Width < mode2->Width) {
+        return -1;
+    }
+    if (mode2->Width < mode1->Width) {
+        return 1;
+    }
+
+    // Finally sort by height (ascending)
+    if (mode1->Height < mode2->Height) {
+        return -1;
+    }
+    if (mode2->Height < mode1->Height) {
+        return 1;
+    }
+
+    // Modes are equal
+    return 0;
+}
+
+// ============================================================================
+// Function: InitDirect3D9
+// Original Address: 0x0067bb30
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Initializes Direct3D9 and enumerates all available display adapters and
+// display modes. This function:
+// 1. Creates the IDirect3D9 interface
+// 2. Enumerates all graphics adapters (GPUs) in the system
+// 3. For each adapter, gets device capabilities
+// 4. Enumerates all supported display modes (32-bit and 16-bit)
+// 5. Filters modes (minimum 320x200 resolution)
+// 6. Removes duplicate modes
+// 7. Sorts modes by refresh rate, width, and height
+//
+// This function does NOT create the D3D device - that happens later in
+// a separate device creation function.
+//
+// Returns:
+//   S_OK (0) on success
+//   E_FAIL (0x80004005) if Direct3DCreate9 fails
+// ============================================================================
+
+HRESULT __cdecl InitDirect3D9() {
+    // Original address: 0x0067bb30
+
+    // 0x0067bb36 - Check if already initialized
+    if (g_pAdapterInfo != nullptr) {
+        return S_OK;  // Already initialized
+    }
+
+    // ========================================================================
+    // STEP 1: CREATE DIRECT3D9 INTERFACE
+    // ========================================================================
+
+    // 0x0067bb46 - Check if Direct3D9 interface already exists
+    if (g_pDirect3D9 == nullptr) {
+        // 0x0067bb4f - Create Direct3D9 interface with D3D_SDK_VERSION (32 = 0x20)
+        // D3D_SDK_VERSION must match the version of d3d9.dll being used
+        g_pDirect3D9 = Direct3DCreate9(D3D_SDK_VERSION);
+
+        // 0x0067bb5b - Check if creation failed
+        if (g_pDirect3D9 == nullptr) {
+            return E_FAIL;  // 0x80004005
+        }
+    }
+
+    // ========================================================================
+    // STEP 2: GET ADAPTER COUNT
+    // ========================================================================
+
+    // 0x0067bb6e - Get number of display adapters (GPUs) in the system
+    // Most systems have 1 adapter, but multi-GPU systems can have more
+    g_AdapterCount = g_pDirect3D9->GetAdapterCount();
+
+    // ========================================================================
+    // STEP 3: ALLOCATE ADAPTER INFO ARRAY
+    // ========================================================================
+
+    // 0x0067bb80 - Allocate memory for adapter information (0x584 bytes per adapter)
+    size_t adapterArraySize = g_AdapterCount * sizeof(D3DAdapterInfo);
+    g_pAdapterInfo = (D3DAdapterInfo*)malloc(adapterArraySize);
+
+    // 0x0067bb94 - Zero out the memory
+    memset(g_pAdapterInfo, 0, adapterArraySize);
+
+    // ========================================================================
+    // STEP 4: ENUMERATE EACH ADAPTER
+    // ========================================================================
+
+    bool foundHAL = false;  // Track if we found at least one HAL device
+
+    for (UINT adapter = 0; adapter < g_AdapterCount; adapter++) {
+        D3DAdapterInfo* adapterInfo = &g_pAdapterInfo[adapter];
+
+        // 0x0067bba4 - Get adapter identifier (driver name, device name, etc.)
+        g_pDirect3D9->GetAdapterIdentifier(adapter, 0, &adapterInfo->identifier);
+
+        // 0x0067bbb8 - Get device capabilities for D3DDEVTYPE_HAL (hardware acceleration)
+        D3DCAPS9 caps;
+        g_pDirect3D9->GetDeviceCaps(adapter, D3DDEVTYPE_HAL, &caps);
+
+        // 0x0067bbd6 - Check if HAL (Hardware Abstraction Layer) is available
+        // caps.DeviceType == 1 means hardware acceleration is supported
+        if (caps.DeviceType == D3DDEVTYPE_HAL) {
+            adapterInfo->deviceType = 1;
+            foundHAL = true;
+
+            // ================================================================
+            // STEP 4a: ENUMERATE DISPLAY MODES FOR THIS ADAPTER
+            // ================================================================
+
+            // The game supports three pixel formats:
+            // - D3DFMT_X8R8G8B8 (22 = 0x16) - 32-bit color
+            // - D3DFMT_R5G6B5   (23 = 0x17) - 16-bit color (5-6-5)
+            // - D3DFMT_X1R5G5B5 (24 = 0x18) - 16-bit color (5-5-5)
+            D3DFORMAT formats[] = {D3DFMT_X8R8G8B8, D3DFMT_R5G6B5, D3DFMT_X1R5G5B5};
+            const int formatCount = 3;
+
+            // Count total display modes across all formats
+            int totalModes = 0;
+            for (int fmt = 0; fmt < formatCount; fmt++) {
+                totalModes += g_pDirect3D9->GetAdapterModeCount(adapter, formats[fmt]);
+            }
+
+            // Allocate memory for display modes (16 bytes per mode)
+            adapterInfo->pModes = (D3DDisplayMode*)malloc(totalModes * sizeof(D3DDisplayMode));
+            adapterInfo->modeCount = 0;
+
+            // Enumerate all display modes for each format
+            for (int fmt = 0; fmt < formatCount; fmt++) {
+                UINT modeCount = g_pDirect3D9->GetAdapterModeCount(adapter, formats[fmt]);
+
+                for (UINT mode = 0; mode < modeCount; mode++) {
+                    D3DDISPLAYMODE displayMode;
+
+                    // Get display mode information
+                    g_pDirect3D9->EnumAdapterModes(adapter, formats[fmt], mode, &displayMode);
+
+                    // ========================================================
+                    // FILTER DISPLAY MODES
+                    // ========================================================
+                    // Only accept modes with:
+                    // - Width > 319 (minimum 320 pixels)
+                    // - Height > 199 (minimum 200 pixels)
+
+                    if (displayMode.Width > 0x13f && displayMode.Height > 199) {
+                        // Check for duplicates (same width, height, refresh rate)
+                        bool isDuplicate = false;
+                        for (UINT i = 0; i < adapterInfo->modeCount; i++) {
+                            if (adapterInfo->pModes[i].Width == displayMode.Width &&
+                                adapterInfo->pModes[i].Height == displayMode.Height &&
+                                adapterInfo->pModes[i].RefreshRate == displayMode.RefreshRate) {
+                                isDuplicate = true;
+                                break;
+                            }
+                        }
+
+                        // Add mode if not duplicate
+                        if (!isDuplicate) {
+                            adapterInfo->pModes[adapterInfo->modeCount].Width = displayMode.Width;
+                            adapterInfo->pModes[adapterInfo->modeCount].Height = displayMode.Height;
+                            adapterInfo->pModes[adapterInfo->modeCount].RefreshRate = displayMode.RefreshRate;
+                            adapterInfo->pModes[adapterInfo->modeCount].Format = displayMode.Format;
+                            adapterInfo->modeCount++;
+                        }
+                    }
+                }
+            }
+
+            // ================================================================
+            // STEP 4b: SORT DISPLAY MODES
+            // ================================================================
+            // Sort by: Refresh Rate (desc), Width (asc), Height (asc)
+            qsort(adapterInfo->pModes, adapterInfo->modeCount,
+                  sizeof(D3DDisplayMode), CompareDisplayModes);
+        }
+    }
+
+    // ========================================================================
+    // STEP 5: FINAL INITIALIZATION
+    // ========================================================================
+
+    // 0x0067bf4a - Call empty helper function (does nothing in the binary)
+    // FUN_0067bb20();  // Empty function, commented out
+
+    // Return success if at least one HAL device was found, otherwise E_FAIL
+    return foundHAL ? S_OK : E_FAIL;
 }
 
 // ============================================================================
