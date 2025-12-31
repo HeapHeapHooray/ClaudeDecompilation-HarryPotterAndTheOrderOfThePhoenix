@@ -2044,50 +2044,39 @@ BOOL __cdecl CheckDeviceState() {
 
 // ============================================================================
 // Function: RenderFrame
-// Original Address: Simplified version of 0x00618140
+// Original Address: Simplified version based on game's main render loop
 //
 // WELL DEFINED FUNCTION, NOT A STUB
 //
-// Renders a single frame. This simplified version:
-// 1. Clears the back buffer to a solid color
-// 2. Begins the scene
-// 3. (Game rendering would go here)
-// 4. Ends the scene
-// 5. Presents the back buffer to the screen
+// Main rendering function called each frame. This uses the proper rendering
+// pipeline as found in the original game:
 //
-// The full version (FUN_00618140) renders the entire game scene.
-// This minimal version is enough to show a cleared window.
+// 1. Check device state (handles device lost scenarios)
+// 2. If device is ready, set frame counter and call render orchestrator
+// 3. Render orchestrator coordinates all game rendering subsystems
+//
+// The original FUN_00618140 handles timing calculations. The actual rendering
+// flow comes from the main game loop which calls FUN_0067d310 (CheckDeviceState)
+// and FUN_0067b320 (MainRenderOrchestrator).
 // ============================================================================
 
 void __cdecl RenderFrame() {
-    // Original address: 0x00618140 (simplified)
-
-    // Check if device exists
-    if (g_pD3DDevice == nullptr) {
+    // Check device state and handle device lost scenarios
+    if (!CheckDeviceState()) {
+        // Device is lost or not ready, skip rendering this frame
         return;
     }
 
-    // Clear the back buffer to dark blue
-    g_pD3DDevice->Clear(
-        0,                          // No rectangles
-        nullptr,                    // Clear entire surface
-        D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,  // Clear color and depth
-        D3DCOLOR_XRGB(32, 48, 64),  // Dark blue color
-        1.0f,                       // Max depth value
-        0                           // No stencil
-    );
+    // Set frame counter to enable rendering
+    // The original game uses this to control when EndSceneAndPresent actually renders
+    g_FrameCounter = 1;
 
-    // Begin rendering
-    if (SUCCEEDED(g_pD3DDevice->BeginScene())) {
-        // TODO: Render game objects here
-        // For now, just clear the screen
+    // Call the main render orchestrator
+    // This coordinates all game subsystems and renders the frame
+    MainRenderOrchestrator();
 
-        // End rendering
-        g_pD3DDevice->EndScene();
-    }
-
-    // Present the back buffer to the screen
-    g_pD3DDevice->Present(nullptr, nullptr, nullptr, nullptr);
+    // Note: EndSceneAndPresent is called by MainRenderOrchestrator
+    // which handles EndScene() and Present() calls
 }
 
 // ============================================================================
