@@ -738,7 +738,7 @@ HWND CreateGameWindow(HINSTANCE hInstance, int x, int y, int width, int height) 
     HWND hWnd = CreateWindowExA(
         dwExStyle,
         "OrderOfThePhoenixMainWndClass",
-        "Harry Potter and the Order of the Phoenix",  // Window title
+        "",  // No title for now
         dwStyle,
         windowRect.left,
         windowRect.top,
