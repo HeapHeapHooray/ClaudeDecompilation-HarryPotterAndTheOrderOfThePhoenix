@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 15
+**Decompiled Functions:** 24
 
 ### Implemented Functions
 
@@ -30,6 +30,19 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 #### Window and Game Loop
 14. `CreateGameWindow` (0x0060db20) - Game window creation (windowed/fullscreen)
 15. `MainGameLoop` (0x0060dc10) - Main game loop with message processing
+
+#### Graphics and Game System Functions
+16. `GetD3DDeviceManager` (0x00eb5c3e) - Returns D3D device manager pointer (stub)
+17. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+18. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+19. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+
+#### Cleanup Functions
+20. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+21. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+22. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+23. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+24. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 #### Stub Functions
 - `GameWindowProc` (0x0060d6d0) - Window message handler (stub implementation)

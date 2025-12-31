@@ -855,6 +855,200 @@ int MainGameLoop() {
 }
 
 // ============================================================================
+// Function: GetD3DDeviceManager
+// Original Address: 0x00eb5c3e
+//
+// STUB IMPLEMENTATION
+//
+// Returns a pointer to the D3D device manager or rendering context.
+// This function is called during initialization to get access to the
+// Direct3D device for creating resources.
+//
+// Returns:
+//   Pointer to D3D device manager structure
+// ============================================================================
+
+void* g_D3DDeviceManager = nullptr;  // 0x00e6b384 - Global D3D device manager
+
+void* __cdecl GetD3DDeviceManager() {
+    // Original address: 0x00eb5c3e
+    // TODO: Implement D3D device manager retrieval
+    return g_D3DDeviceManager;
+}
+
+// ============================================================================
+// Function: InitializeGameSystems
+// Original Address: 0x00ec64f9
+//
+// STUB IMPLEMENTATION
+//
+// Initializes game subsystems after D3D device is created.
+// This may include texture managers, shader systems, and other
+// rendering-related subsystems.
+// ============================================================================
+
+void __cdecl InitializeGameSystems() {
+    // Original address: 0x00ec64f9
+    // TODO: Implement game systems initialization
+    // This would typically initialize:
+    // - Texture manager
+    // - Shader system
+    // - Particle systems
+    // - Sound system
+    // - Resource loaders
+}
+
+// ============================================================================
+// Function: CheckDisplayMode
+// Original Address: 0x00eb612e
+//
+// STUB IMPLEMENTATION
+//
+// Checks if the requested display mode is valid and supported.
+// Takes the window height and validates it against available display modes.
+//
+// Parameters:
+//   height - Requested window/display height
+//
+// Returns:
+//   Non-zero if display mode is valid, 0 otherwise
+// ============================================================================
+
+int __cdecl CheckDisplayMode(int height) {
+    // Original address: 0x00eb612e
+    // TODO: Implement display mode validation
+    // For now, accept any reasonable resolution
+    if (height > 0 && height <= 4096) {
+        return 1;  // Valid
+    }
+    return 0;  // Invalid
+}
+
+// ============================================================================
+// Function: FinalizeGameInitialization
+// Original Address: 0x00eb496e
+//
+// STUB IMPLEMENTATION
+//
+// Performs final initialization steps after display mode is confirmed.
+// This may include loading initial assets, setting up the game state,
+// and preparing for the main game loop.
+// ============================================================================
+
+void __cdecl FinalizeGameInitialization() {
+    // Original address: 0x00eb496e
+    // TODO: Implement final initialization
+    // This would typically:
+    // - Load initial game assets
+    // - Initialize game state
+    // - Set up input handlers
+    // - Prepare for main loop
+}
+
+// ============================================================================
+// Function: SaveGameSettings
+// Original Address: 0x00eb4a5d
+//
+// STUB IMPLEMENTATION
+//
+// Saves current game settings to the registry.
+// Called during cleanup to persist user preferences and game state.
+// ============================================================================
+
+void __cdecl SaveGameSettings() {
+    // Original address: 0x00eb4a5d
+    // TODO: Implement settings save
+    // This would typically save:
+    // - Display resolution
+    // - Graphics quality settings
+    // - Audio settings
+    // - Control bindings
+    // - Game progress
+}
+
+// ============================================================================
+// Function: CleanupInputDevices
+// Original Address: 0x0068dac0
+//
+// STUB IMPLEMENTATION
+//
+// Releases DirectInput devices (keyboard, mouse, game controllers).
+// Called during game shutdown to properly release input resources.
+// ============================================================================
+
+void __cdecl CleanupInputDevices() {
+    // Original address: 0x0068dac0
+    // TODO: Implement input device cleanup
+    // This would typically:
+    // - Unacquire DirectInput devices
+    // - Release keyboard device
+    // - Release mouse device
+    // - Release joystick/gamepad devices
+    // - Cleanup XInput state
+}
+
+// ============================================================================
+// Function: CleanupGameResources
+// Original Address: 0x00ea53ca
+//
+// STUB IMPLEMENTATION
+//
+// Releases game resources and cleans up game-specific systems.
+// Called during shutdown to free memory and release resources.
+// ============================================================================
+
+void __cdecl CleanupGameResources() {
+    // Original address: 0x00ea53ca
+    // TODO: Implement game resource cleanup
+    // This would typically:
+    // - Free textures and models
+    // - Release audio resources
+    // - Cleanup particle systems
+    // - Free level data
+    // - Release script engines
+}
+
+// ============================================================================
+// Function: CleanupRenderingSystem
+// Original Address: 0x00ec6610
+//
+// STUB IMPLEMENTATION
+//
+// Cleans up the rendering system and releases D3D resources.
+// Called before exiting the main game loop.
+// ============================================================================
+
+void __cdecl CleanupRenderingSystem() {
+    // Original address: 0x00ec6610
+    // TODO: Implement rendering system cleanup
+    // This would typically:
+    // - Release render targets
+    // - Destroy shaders
+    // - Release vertex/index buffers
+    // - Cleanup D3D device
+}
+
+// ============================================================================
+// Function: FinalCleanup
+// Original Address: 0x006144b0
+//
+// STUB IMPLEMENTATION
+//
+// Performs final cleanup operations before process termination.
+// Called after TerminateProcess to ensure all resources are released.
+// ============================================================================
+
+void __cdecl FinalCleanup() {
+    // Original address: 0x006144b0
+    // TODO: Implement final cleanup
+    // This would typically:
+    // - Close log files
+    // - Release any remaining handles
+    // - Cleanup crash dump handlers
+    // - Final memory cleanup
+}
+
+// ============================================================================
 // WINMAIN - GAME ENTRY POINT
 // ============================================================================
 // Function: WinMain
@@ -1082,13 +1276,28 @@ extern "C" int WINAPI WinMain(
     RECT clientRect;
     GetClientRect(g_GameWindow, &clientRect);
 
-    // TODO: Initialize Direct3D and game systems
-    // iVar12 = thunk_FUN_00eb5c3e();  - Get D3D device
-    // DAT_00bef6d0 = CreateRenderInterface(...);  - Create rendering interface
-    // thunk_FUN_00ec64f9();  - Initialize something
-    // iVar12 = thunk_FUN_00eb612e(clientRect.bottom - clientRect.top);  - Check display mode
+    // Get D3D device manager
+    void* d3dDeviceManager = GetD3DDeviceManager();
 
-    // For now, mark game as ready
+    // TODO: Create rendering interface using D3D device
+    // This would create vertex buffers, index buffers, shaders, etc.
+    // void* renderInterface = CreateRenderInterface(...);
+
+    // Initialize game systems (textures, audio, etc.)
+    InitializeGameSystems();
+
+    // Check if display mode is valid
+    int displayModeValid = CheckDisplayMode(clientRect.bottom - clientRect.top);
+    if (!displayModeValid) {
+        MessageBoxA(nullptr, "Invalid display mode!", "Error", MB_OK | MB_ICONERROR);
+        DestroyWindow(g_GameWindow);
+        return -1;
+    }
+
+    // Finalize game initialization
+    FinalizeGameInitialization();
+
+    // Mark game as ready
     g_GameRunning = 1;
 
     // ========================================================================
@@ -1104,18 +1313,41 @@ extern "C" int WINAPI WinMain(
     // ========================================================================
     // STEP 15: CLEANUP
     // ========================================================================
-    // Destroy window if it still exists
-    if (IsWindow(g_GameWindow)) {
-        DestroyWindow(g_GameWindow);
-    }
+
+    // Cleanup rendering system
+    CleanupRenderingSystem();
+
+    // TODO: Release D3D device if it exists
+    // if (d3dDevice != nullptr) {
+    //     d3dDevice->Release();
+    // }
+
+    // Save game settings to registry
+    SaveGameSettings();
+
+    // Cleanup input devices (DirectInput, XInput)
+    CleanupInputDevices();
+
+    // Show cursor before exiting
+    while (ShowCursor(TRUE) < 0);  // Ensure cursor is visible
+
+    // Cleanup game resources
+    CleanupGameResources();
 
     // Restore original mouse settings
     InitGameSubsystem1(1);
 
-    // TODO: Additional cleanup
-    // thunk_FUN_00eb4a5d();  - Cleanup something
-    // FUN_0068dac0();  - More cleanup
-    // thunk_FUN_00ea53ca();  - Even more cleanup
+    // TODO: Terminate process if needed
+    // HANDLE hProcess = GetCurrentProcess();
+    // TerminateProcess(hProcess, exitCode);
+
+    // Final cleanup
+    FinalCleanup();
+
+    // Destroy window if it still exists
+    if (IsWindow(g_GameWindow)) {
+        DestroyWindow(g_GameWindow);
+    }
 
     return exitCode;
 }
