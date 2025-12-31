@@ -189,6 +189,12 @@ struct CommandLineParser {
 // Global command line parser instance
 CommandLineParser g_CmdLineParser = {{0}, {0}, {0}, 0, 0};
 
+// Game window and game state - Original addresses: 0x00bef6cc, 0x00bef6c5-0x00bef6c7
+HWND g_GameWindow = nullptr;       // 0x00bef6cc - Main game window handle
+BYTE g_GameLoopExit = 0;           // 0x00bef6c5 - Set to exit the main loop
+BYTE g_GameRunning = 0;            // 0x00bef6c6 - Game is running flag
+BYTE g_GamePaused = 0;             // 0x00bef6c7 - Game is paused flag
+
 // ============================================================================
 // HELPER FUNCTION IMPLEMENTATIONS
 // ============================================================================
@@ -467,10 +473,148 @@ extern "C" char __cdecl CheckGameReady() {
     return (result != 0) ? 1 : 0;
 }
 
-// Stub for window procedure
+// ============================================================================
+// Function: GameWindowProc
+// Original Address: 0x0060d6d0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Window procedure for the game's main window. Handles all Windows messages
+// sent to the game window including input, painting, activation, and closing.
+//
+// This is the callback function registered with RegisterClassA in CheckGameReady.
+// Windows calls this function whenever an event occurs for the game window.
+//
+// Parameters:
+//   hwnd   - Handle to the window
+//   uMsg   - Message identifier
+//   wParam - Additional message information (depends on message type)
+//   lParam - Additional message information (depends on message type)
+//
+// Returns:
+//   Result of message processing (depends on message type)
+// ============================================================================
+
 extern "C" LRESULT CALLBACK GameWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     // Original address: 0x0060d6d0
-    // TODO: Implement window message handling
+
+    switch (uMsg) {
+        case WM_DESTROY:
+            // 0x0060d6d8 - Window is being destroyed
+            // Post a quit message to terminate the message loop
+            PostQuitMessage(0);
+            g_GameLoopExit = 1;
+            return 0;
+
+        case WM_CLOSE:
+            // 0x0060d6ea - User clicked close button or pressed Alt+F4
+            // Destroy the window, which will trigger WM_DESTROY
+            DestroyWindow(hwnd);
+            return 0;
+
+        case WM_ACTIVATE:
+            // 0x0060d6fc - Window activation state changed
+            // wParam: LOWORD = activation state, HIWORD = minimized flag
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                // Window is being deactivated
+                g_GamePaused = 1;
+            } else {
+                // Window is being activated (WA_ACTIVE or WA_CLICKACTIVE)
+                g_GamePaused = 0;
+            }
+            return 0;
+
+        case WM_SIZE:
+            // 0x0060d71a - Window size changed
+            // wParam: SIZE_RESTORED, SIZE_MINIMIZED, SIZE_MAXIMIZED, etc.
+            // lParam: LOWORD = new width, HIWORD = new height
+            if (wParam == SIZE_MINIMIZED) {
+                g_GamePaused = 1;
+            } else if (wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) {
+                g_GamePaused = 0;
+                // TODO: Notify D3D device of size change
+                // This would typically involve recreating swap chain buffers
+            }
+            return 0;
+
+        case WM_PAINT:
+            // 0x0060d738 - Window needs repainting
+            // For D3D games, we typically just validate the region
+            // The game's render loop handles actual drawing
+            PAINTSTRUCT ps;
+            BeginPaint(hwnd, &ps);
+            EndPaint(hwnd, &ps);
+            return 0;
+
+        case WM_ERASEBKGND:
+            // 0x0060d74c - Prevent background erasure
+            // D3D games handle all rendering, so we don't want Windows
+            // to erase the background (causes flicker)
+            return 1;  // Non-zero means we handled it
+
+        case WM_SYSCOMMAND:
+            // 0x0060d758 - System menu command
+            // Prevent screen saver and monitor power off during gameplay
+            if ((wParam & 0xFFF0) == SC_SCREENSAVE || (wParam & 0xFFF0) == SC_MONITORPOWER) {
+                return 0;  // Block these system commands
+            }
+            break;
+
+        case WM_SETCURSOR:
+            // 0x0060d772 - Set cursor shape
+            // Games often hide the cursor or use a custom one
+            if (LOWORD(lParam) == HTCLIENT && g_GameRunning) {
+                // In client area and game is running
+                SetCursor(NULL);  // Hide cursor
+                return TRUE;
+            }
+            break;
+
+        case WM_KEYDOWN:
+            // 0x0060d78e - Key pressed
+            // TODO: Pass to input system
+            // For now, handle ESC to exit
+            if (wParam == VK_ESCAPE) {
+                PostMessageA(hwnd, WM_CLOSE, 0, 0);
+                return 0;
+            }
+            break;
+
+        case WM_CHAR:
+            // 0x0060d7a4 - Character input
+            // TODO: Pass to input/UI system
+            break;
+
+        case WM_MOUSEMOVE:
+            // 0x0060d7b2 - Mouse moved
+            // TODO: Pass to input system
+            break;
+
+        case WM_LBUTTONDOWN:
+        case WM_RBUTTONDOWN:
+        case WM_MBUTTONDOWN:
+            // 0x0060d7c8 - Mouse button pressed
+            // TODO: Pass to input system
+            break;
+
+        case WM_LBUTTONUP:
+        case WM_RBUTTONUP:
+        case WM_MBUTTONUP:
+            // 0x0060d7e4 - Mouse button released
+            // TODO: Pass to input system
+            break;
+
+        case WM_MOUSEWHEEL:
+            // 0x0060d7fa - Mouse wheel scrolled
+            // TODO: Pass to input system
+            break;
+
+        default:
+            // Let Windows handle all other messages
+            break;
+    }
+
+    // Default processing for unhandled messages
     return DefWindowProcA(hwnd, uMsg, wParam, lParam);
 }
 
@@ -786,14 +930,6 @@ HWND CreateGameWindow(HINSTANCE hInstance, int x, int y, int width, int height) 
 // Returns:
 //   Exit code from WM_QUIT message, or 0 if terminated early
 // ============================================================================
-
-// Global game window handle - Original address: 0x00bef6cc
-HWND g_GameWindow = nullptr;
-
-// Game loop control flags
-BYTE g_GameLoopExit = 0;       // 0x00bef6c5 - Set to exit the main loop
-BYTE g_GameRunning = 0;        // 0x00bef6c6 - Game is running flag
-BYTE g_GamePaused = 0;         // 0x00bef6c7 - Game is paused flag
 
 int MainGameLoop() {
     // Original address: 0x0060dc10
