@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 37
+**Decompiled Functions:** 38
 
 ### Implemented Functions
 
@@ -45,17 +45,18 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 26. `ReleaseResourcesBeforeReset` (0x0067cfb0) - Releases D3D resources before device reset (stub)
 27. `RestoreResourcesAfterReset` (0x0067d0c0) - Restores D3D resources after device reset (stub)
 28. `thunk_FUN_00ebe85b` (0x00ebe85b) - Device capability callback (stub)
-29. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
-30. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-31. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-32. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+29. `EndSceneAndPresent` (Simplified 0x0067d460) - Calls EndScene and Present to display frame
+30. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
+31. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+32. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+33. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-33. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-34. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-35. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-36. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-37. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+34. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+35. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+36. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+37. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+38. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 ## First Pixels Achievement 🎉
 

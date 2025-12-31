@@ -1118,6 +1118,7 @@ BOOL __cdecl CheckDeviceState();         // 0x0067d310 - Checks device state and
 void __cdecl ReleaseResourcesBeforeReset(); // 0x0067cfb0 - Releases resources before device reset
 void __cdecl RestoreResourcesAfterReset(); // 0x0067d0c0 - Restores resources after device reset
 void __cdecl LogMessage(const char* format, ...); // 0x0066f810 - Variadic logging function
+void __cdecl EndSceneAndPresent(float param1); // 0x0067d460 - Calls EndScene and Present
 
 // ============================================================================
 // Function: FUN_00615080
@@ -1728,6 +1729,51 @@ void __cdecl RestoreResourcesAfterReset() {
     // - Etc.
 
     // For now, this is a stub since we don't have resources yet
+}
+
+// ============================================================================
+// Function: EndSceneAndPresent (FUN_0067d460)
+// Original Address: 0x0067d460
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Ends the scene and presents the back buffer to the screen.
+// This is called at the end of each frame after all rendering is complete.
+//
+// The full version renders overlay/UI elements before calling EndScene.
+// This simplified version just calls EndScene and Present for now.
+//
+// Parameters:
+//   param1: Unused in simplified version (used for overlay rendering in full version)
+// ============================================================================
+
+void __cdecl EndSceneAndPresent(float param1) {
+    // Original address: 0x0067d460 (simplified)
+
+    // Check if device exists
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // Check frame counter (in full version, this controls overlay rendering)
+    if (g_FrameCounter != 0) {
+        // Decrement frame counter
+        g_FrameCounter--;
+
+        // TODO: Full version renders overlay/UI here if certain conditions are met
+        // This includes:
+        // - Checking for overlay texture (DAT_00bf1934)
+        // - Setting up render states
+        // - Drawing overlay quad with FUN_0067b610
+        // For now, we skip this
+
+        // Call EndScene (vtable offset +0xa8)
+        g_pD3DDevice->EndScene();
+
+        // Call Present to display the frame (vtable offset +0x44)
+        // Parameters: pSourceRect, pDestRect, hDestWindowOverride, pDirtyRegion
+        g_pD3DDevice->Present(nullptr, nullptr, nullptr, nullptr);
+    }
 }
 
 // ============================================================================
