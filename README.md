@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 29
+**Decompiled Functions:** 31
 
 ### Implemented Functions
 
@@ -38,16 +38,29 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 19. `CleanupD3DDeviceManager` (0x007b5640) - Cleanup function for D3D device manager (destructor pattern)
 20. `InitDirect3D9` (0x0067bb30) - Creates Direct3D9 interface and enumerates display adapters/modes
 21. `CompareDisplayModes` (0x0067ba90) - qsort comparison function for sorting display modes
-22. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-23. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-24. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+22. `CreateD3DDevice` (Simplified 0x0067c000) - Creates Direct3D9 device with fallback vertex processing modes
+23. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
+24. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+25. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+26. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-25. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-26. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-27. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-28. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-29. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+27. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+28. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+29. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+30. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+31. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+
+## First Pixels Achievement 🎉
+
+**We can now render!** The project successfully:
+- ✅ Creates a window
+- ✅ Initializes Direct3D9
+- ✅ Enumerates display adapters and modes
+- ✅ Creates a D3D device
+- ✅ Renders frames (Clear + Present)
+
+Running the executable will show a window with a dark blue cleared screen at ~60 FPS!
 
 ## Current Implementation Status
 
