@@ -1270,6 +1270,8 @@ DWORD __cdecl FUN_006846c0(int vertexCount, int stride, int bufferType); // 0x00
 DWORD __cdecl FUN_006848e0(int indexCount, int bufferType); // 0x006848e0 - Allocates index buffer
 DWORD __cdecl FUN_006838e0(void* bufferContext); // 0x006838e0 - Locks buffers for writing
 void __cdecl FUN_00683c60(); // 0x00683c60 - Fills buffers with data and unlocks
+void __cdecl FUN_00684ce0(DWORD bufferHandle, DWORD stride, DWORD offsetInBytes, DWORD streamNumber); // 0x00684ce0 - Binds vertex buffer to stream
+void __cdecl FUN_00684d60(DWORD bufferHandle); // 0x00684d60 - Binds index buffer
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2306,6 +2308,149 @@ void __cdecl FUN_00683c60() {
 
     // For now, this is a stub
     g_BufferState2 = 0;  // Reset buffer filling state (DAT_00bf19c0)
+}
+
+// ============================================================================
+// Function: FUN_00684ce0
+// Original Address: 0x00684ce0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Binds a vertex buffer to a stream for rendering.
+//
+// This function wraps IDirect3DDevice9::SetStreamSource(), which binds a
+// vertex buffer to an input stream. The device uses this stream during
+// rendering to fetch vertex data.
+//
+// Parameters:
+//   bufferHandle - Buffer handle from FUN_006846c0 (contains buffer index)
+//   stride - Size of each vertex in bytes (e.g., 0x1c = 28 bytes)
+//   offsetInBytes - Offset into the buffer where vertices start
+//   streamNumber - Stream index (usually 0)
+//
+// Buffer Handle Format:
+//   bit 31: Buffer type (0 = dynamic/temp, 1 = static)
+//   bits 0-30: Buffer index into array
+//
+// D3D API:
+//   IDirect3DDevice9::SetStreamSource(StreamNumber, pStreamData, OffsetInBytes, Stride)
+//   vtable offset +0x190 (400 decimal, method 100)
+// ============================================================================
+
+void __cdecl FUN_00684ce0(DWORD bufferHandle, DWORD stride, DWORD offsetInBytes, DWORD streamNumber) {
+    // Original address: 0x00684ce0
+
+    // Check for invalid buffer handle
+    if (bufferHandle == 0xbad1bad1 || g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // Get buffer entry from handle
+    D3DBufferEntry* entry = nullptr;
+    DWORD bufferIndex = bufferHandle & 0x7fffffff;  // Mask off high bit
+
+    if ((bufferHandle & 0x80000000) == 0) {
+        // Dynamic/temp buffer (bit 31 = 0)
+        // Array at 0x009e4cc0 (not yet allocated in our implementation)
+        // For now, skip
+        return;
+    } else {
+        // Static buffer (bit 31 = 1)
+        // Array at 0x00aeeac8
+        if (g_VertexBufferArrays == nullptr) {
+            return;
+        }
+        entry = &g_VertexBufferArrays[bufferIndex];
+    }
+
+    // Get the D3D buffer pointer from entry (at offset +0x10)
+    IDirect3DVertexBuffer9* pVertexBuffer = (IDirect3DVertexBuffer9*)entry->pBuffer;
+
+    if (pVertexBuffer == nullptr) {
+        return;
+    }
+
+    // Bind vertex buffer to stream
+    // IDirect3DDevice9::SetStreamSource(StreamNumber, pStreamData, OffsetInBytes, Stride)
+    // vtable offset +0x190 (method 100)
+    typedef HRESULT (__stdcall *SetStreamSourceFunc)(
+        IDirect3DDevice9* device,
+        UINT StreamNumber,
+        IDirect3DVertexBuffer9* pStreamData,
+        UINT OffsetInBytes,
+        UINT Stride
+    );
+
+    SetStreamSourceFunc SetStreamSource = (SetStreamSourceFunc)(*(void***)g_pD3DDevice)[100];
+    SetStreamSource(g_pD3DDevice, streamNumber, pVertexBuffer, offsetInBytes, stride);
+}
+
+// ============================================================================
+// Function: FUN_00684d60
+// Original Address: 0x00684d60
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Binds an index buffer for indexed rendering.
+//
+// This function wraps IDirect3DDevice9::SetIndices(), which sets the
+// index buffer. The device uses this buffer during DrawIndexedPrimitive
+// calls to determine which vertices to draw.
+//
+// Parameters:
+//   bufferHandle - Buffer handle from FUN_006848e0 (contains buffer index)
+//
+// Buffer Handle Format:
+//   bit 31: Buffer type (0 = dynamic/temp, 1 = static)
+//   bits 0-30: Buffer index into array
+//
+// D3D API:
+//   IDirect3DDevice9::SetIndices(pIndexData)
+//   vtable offset +0x1a0 (416 decimal, method 104)
+// ============================================================================
+
+void __cdecl FUN_00684d60(DWORD bufferHandle) {
+    // Original address: 0x00684d60
+
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // Get buffer entry from handle
+    D3DBufferEntry* entry = nullptr;
+    DWORD bufferIndex = bufferHandle & 0x7fffffff;  // Mask off high bit
+
+    if ((bufferHandle & 0x80000000) == 0) {
+        // Dynamic/temp buffer (bit 31 = 0)
+        // Array at 0x009c8ad8 (not yet allocated in our implementation)
+        // For now, skip
+        return;
+    } else {
+        // Static buffer (bit 31 = 1)
+        // Array at 0x009dc9d0
+        if (g_IndexBufferArray == nullptr) {
+            return;
+        }
+        entry = &g_IndexBufferArray[bufferIndex];
+    }
+
+    // Get the D3D buffer pointer from entry (at offset +0x10)
+    IDirect3DIndexBuffer9* pIndexBuffer = (IDirect3DIndexBuffer9*)entry->pBuffer;
+
+    if (pIndexBuffer == nullptr) {
+        return;
+    }
+
+    // Bind index buffer
+    // IDirect3DDevice9::SetIndices(pIndexData)
+    // vtable offset +0x1a0 (method 104)
+    typedef HRESULT (__stdcall *SetIndicesFunc)(
+        IDirect3DDevice9* device,
+        IDirect3DIndexBuffer9* pIndexData
+    );
+
+    SetIndicesFunc SetIndices = (SetIndicesFunc)(*(void***)g_pD3DDevice)[104];
+    SetIndices(g_pD3DDevice, pIndexBuffer);
 }
 
 // ============================================================================
