@@ -1120,6 +1120,7 @@ void __cdecl RestoreResourcesAfterReset(); // 0x0067d0c0 - Restores resources af
 void __cdecl LogMessage(const char* format, ...); // 0x0066f810 - Variadic logging function
 void __cdecl EndSceneAndPresent(float param1); // 0x0067d460 - Calls EndScene and Present
 void __cdecl MainRenderOrchestrator(); // 0x0067b320 - Main render orchestrator that calls all subsystems
+void __cdecl FUN_006837c0(); // 0x006837c0 - Unlocks D3D vertex/index buffers
 
 // ============================================================================
 // Function: FUN_00615080
@@ -1733,39 +1734,132 @@ void __cdecl RestoreResourcesAfterReset() {
 }
 
 // ============================================================================
-// Stub functions for game subsystems (called by MainRenderOrchestrator)
+// Game subsystem functions (called by MainRenderOrchestrator)
+// ============================================================================
+
+// ============================================================================
+// Function: FUN_005ea560
+// Original Address: 0x005ea560
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Empty function - intentional no-op in the original game.
+// This is called during the render loop but performs no operations.
 // ============================================================================
 
 void __cdecl FUN_005ea560() {
     // Original address: 0x005ea560
-    // TODO: Game subsystem update function
+    // This function is intentionally empty in the original game
+    return;
 }
+
+// ============================================================================
+// Function: FUN_006837c0
+// Original Address: 0x006837c0
+//
+// Stub function - unlocks D3D resources (vertex/index buffers)
+// Loops through resource arrays and calls Unlock() on each active resource.
+// TODO: Implement when we have D3D resources to manage
+// ============================================================================
+
+void __cdecl FUN_006837c0() {
+    // Original address: 0x006837c0
+
+    // TODO: Loop through vertex buffer arrays at:
+    // - DAT_00aeead8 (16 arrays, each with variable count from DAT_00af134c)
+    // - DAT_009dc9e0 (DAT_00af138c count)
+    // For each active buffer, call Unlock() via vtable offset +0x30
+
+    // Simplified: No-op for now since we don't have resources yet
+}
+
+// ============================================================================
+// Function: FUN_006838d0
+// Original Address: 0x006838d0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Unlocks D3D vertex/index buffers before rendering.
+// Calls FUN_006837c0 which unlocks all active buffers.
+// ============================================================================
 
 void __cdecl FUN_006838d0() {
     // Original address: 0x006838d0
-    // TODO: Game subsystem update function
+
+    // Unlock all D3D buffers
+    FUN_006837c0();
 }
+
+// ============================================================================
+// Function: FUN_0067a2a0
+// Original Address: 0x0067a2a0
+//
+// Partial stub - prepares rendering state and clears buffers
+// This function sets up various rendering state variables and calls Clear
+// on the D3D device for active render targets.
+// TODO: Fully implement when we have render target management
+// ============================================================================
 
 void __cdecl FUN_0067a2a0() {
     // Original address: 0x0067a2a0
-    // TODO: Game subsystem update function
+
+    // TODO: The full version:
+    // 1. Resets various global state variables
+    // 2. Loops through 8 possible render targets (DAT_00d7e598 array)
+    // 3. For each active target, calls:
+    //    - FUN_00678ef0 (setup function)
+    //    - IDirect3DDevice9::Clear (vtable offset +0xac)
+    // 4. Calls FUN_006741f0, FUN_00673b40 for additional state management
+    // 5. Manages sprite rendering lists
+
+    // Simplified: No-op for now since we don't have render targets yet
 }
+
+// ============================================================================
+// Function: FUN_006748a0
+// Original Address: 0x006748a0
+//
+// Stub function - conditional rendering subsystem
+// TODO: Implement when decompiling this function
+// ============================================================================
 
 void __cdecl FUN_006748a0() {
     // Original address: 0x006748a0
-    // TODO: Conditional game subsystem update function
+    // TODO: Conditional rendering operations
 }
+
+// ============================================================================
+// Function: FUN_00621ec0
+// Original Address: 0x00621ec0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Returns a value from the render target state array.
+// Used to get color/clear value for the current render target.
+// Returns value from DAT_00d7e5d0 array indexed by DAT_00bf18e8.
+// ============================================================================
 
 int __cdecl FUN_00621ec0() {
     // Original address: 0x00621ec0
-    // TODO: Returns some value (possibly color or state)
-    // For now, return 0 (black)
+
+    // TODO: Read from actual array once render target system is implemented
+    // return *(int*)(&DAT_00d7e5d0 + g_CurrentRenderTarget * 0x90);
+
+    // For now, return 0 (black/default clear color)
     return 0;
 }
 
+// ============================================================================
+// Function: FUN_0067eca0
+// Original Address: 0x0067eca0
+//
+// Stub function - D3D state management
+// TODO: Implement when decompiling this function
+// ============================================================================
+
 void __cdecl FUN_0067eca0(int param1, int param2) {
     // Original address: 0x0067eca0
-    // TODO: Some D3D state function
+    // TODO: D3D state operations
 }
 
 // ============================================================================

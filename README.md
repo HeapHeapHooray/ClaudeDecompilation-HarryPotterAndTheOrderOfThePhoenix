@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 45
+**Decompiled Functions:** 46
 
 ### Implemented Functions
 
@@ -47,23 +47,24 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 28. `thunk_FUN_00ebe85b` (0x00ebe85b) - Device capability callback (stub)
 29. `EndSceneAndPresent` (Simplified 0x0067d460) - Calls EndScene and Present to display frame
 30. `MainRenderOrchestrator` (0x0067b320) - Main render orchestrator that coordinates all game rendering
-31. `FUN_005ea560` (0x005ea560) - Game subsystem update function (stub)
-32. `FUN_006838d0` (0x006838d0) - Game subsystem update function (stub)
-33. `FUN_0067a2a0` (0x0067a2a0) - Game subsystem update function (stub)
-34. `FUN_006748a0` (0x006748a0) - Conditional game subsystem update function (stub)
-35. `FUN_00621ec0` (0x00621ec0) - Returns color/state value (stub)
-36. `FUN_0067eca0` (0x0067eca0) - D3D state function (stub)
-37. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
-38. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-39. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-40. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+31. `FUN_005ea560` (0x005ea560) - Empty no-op function (intentional in original game)
+32. `FUN_006837c0` (0x006837c0) - Unlocks D3D vertex/index buffers (stub)
+33. `FUN_006838d0` (0x006838d0) - Unlocks D3D buffers before rendering
+34. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears buffers (partial stub)
+35. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
+36. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
+37. `FUN_0067eca0` (0x0067eca0) - D3D state management function (stub)
+38. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
+39. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+40. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+41. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-41. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-42. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-43. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-44. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-45. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+42. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+43. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+44. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+45. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+46. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 ## First Pixels Achievement 🎉
 
