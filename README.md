@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 31
+**Decompiled Functions:** 37
 
 ### Implemented Functions
 
@@ -39,17 +39,23 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 20. `InitDirect3D9` (0x0067bb30) - Creates Direct3D9 interface and enumerates display adapters/modes
 21. `CompareDisplayModes` (0x0067ba90) - qsort comparison function for sorting display modes
 22. `CreateD3DDevice` (Simplified 0x0067c000) - Creates Direct3D9 device with fallback vertex processing modes
-23. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
-24. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-25. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-26. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+23. `LogMessage` (0x0066f810) - Variadic logging function using vsprintf
+24. `DeviceCapabilitiesCheck` (0x0067d2e0) - Checks device texture memory capabilities
+25. `CheckDeviceState` (0x0067d310) - Checks device state and handles device lost/reset scenarios
+26. `ReleaseResourcesBeforeReset` (0x0067cfb0) - Releases D3D resources before device reset (stub)
+27. `RestoreResourcesAfterReset` (0x0067d0c0) - Restores D3D resources after device reset (stub)
+28. `thunk_FUN_00ebe85b` (0x00ebe85b) - Device capability callback (stub)
+29. `RenderFrame` (Simplified 0x00618140) - Renders a frame (Clear, BeginScene, EndScene, Present)
+30. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+31. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+32. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-27. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-28. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-29. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-30. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-31. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+33. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+34. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+35. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+36. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+37. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 ## First Pixels Achievement 🎉
 

@@ -1051,6 +1051,18 @@ DWORD g_WindowedMode = 1;  // 1 = windowed, 0 = fullscreen
 // Original address: 0x00b94af8
 D3DPRESENT_PARAMETERS g_PresentParams = {0};
 
+// Device lost flag (set when device is lost, cleared when recovered)
+// Original address: 0x00bf18aa
+BOOL g_DeviceLost = FALSE;
+
+// Device capabilities value (from GetDeviceCaps)
+// Original address: 0x00bf193c
+DWORD g_DeviceCaps = 0;
+
+// Frame counter (incremented each frame)
+// Original address: 0x00bf19b8
+DWORD g_FrameCounter = 0;
+
 // ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
@@ -1101,6 +1113,11 @@ void* PTR_LAB_00883890 = nullptr;  // Primary vtable for destroyed device manage
 void __cdecl InitD3DDeviceManager();     // 0x00612f00 - Initializes device manager structure
 void __cdecl CleanupD3DDeviceManager();  // 0x007b5640 - Cleanup function (called at exit)
 void __cdecl RenderFrame();              // 0x00618140 - Renders a single frame
+void __cdecl DeviceCapabilitiesCheck();  // 0x0067d2e0 - Checks device capabilities
+BOOL __cdecl CheckDeviceState();         // 0x0067d310 - Checks device state and handles device lost
+void __cdecl ReleaseResourcesBeforeReset(); // 0x0067cfb0 - Releases resources before device reset
+void __cdecl RestoreResourcesAfterReset(); // 0x0067d0c0 - Restores resources after device reset
+void __cdecl LogMessage(const char* format, ...); // 0x0066f810 - Variadic logging function
 
 // ============================================================================
 // Function: FUN_00615080
@@ -1594,6 +1611,195 @@ HRESULT __cdecl CreateD3DDevice(HWND hWnd, UINT width, UINT height, BOOL windowe
     // ========================================================================
 
     return S_OK;
+}
+
+// ============================================================================
+// Function: LogMessage (FUN_0066f810)
+// Original Address: 0x0066f810
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Variadic logging function using vsprintf.
+// Formats a message and writes it to a buffer (original just discards it).
+// ============================================================================
+
+void __cdecl LogMessage(const char* format, ...) {
+    // Original address: 0x0066f810
+
+    char buffer[2048];
+    va_list args;
+    va_start(args, format);
+    vsprintf(buffer, format, args);
+    va_end(args);
+
+    // Original game just formats the string and discards it
+    // For debugging, we could output it here if needed
+    // OutputDebugStringA(buffer);
+}
+
+// ============================================================================
+// Function: thunk_FUN_00ebe85b
+// Original Address: 0x00ebe85b
+//
+// Stub function - called when device caps are in range
+// TODO: Implement when decompiling this function
+// ============================================================================
+
+void __cdecl thunk_FUN_00ebe85b() {
+    // Original address: 0x00ebe85b
+    // TODO: Implement this function
+}
+
+// ============================================================================
+// Function: DeviceCapabilitiesCheck (FUN_0067d2e0)
+// Original Address: 0x0067d2e0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Checks device capabilities by calling GetAvailableTextureMem.
+// Stores the result (shifted right 20 bits) in g_DeviceCaps.
+// Calls a thunk function if the value is in range 1-32.
+// ============================================================================
+
+void __cdecl DeviceCapabilitiesCheck() {
+    // Original address: 0x0067d2e0
+
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // Call GetAvailableTextureMem (vtable offset +0x10 / method index 4)
+    // This returns the available texture memory in bytes
+    UINT availableTexMem = g_pD3DDevice->GetAvailableTextureMem();
+
+    // Shift right by 20 bits (divide by 1MB) and store
+    g_DeviceCaps = availableTexMem >> 20;
+
+    // If the value is between 1 and 32 (MB), call the thunk
+    if (g_DeviceCaps != 0 && g_DeviceCaps < 0x21) {
+        thunk_FUN_00ebe85b();
+    }
+}
+
+// ============================================================================
+// Function: ReleaseResourcesBeforeReset (FUN_0067cfb0)
+// Original Address: 0x0067cfb0
+//
+// Stub function - releases all D3D resources before device reset
+// This is called when the device is lost and needs to be reset.
+// TODO: Implement fully when we have resources to release
+// ============================================================================
+
+void __cdecl ReleaseResourcesBeforeReset() {
+    // Original address: 0x0067cfb0
+
+    // TODO: Release all D3D resources here
+    // This would include:
+    // - Render targets
+    // - Depth stencil surfaces
+    // - Textures
+    // - Vertex buffers
+    // - Index buffers
+    // - Etc.
+
+    // For now, this is a stub since we don't have resources yet
+}
+
+// ============================================================================
+// Function: RestoreResourcesAfterReset (FUN_0067d0c0)
+// Original Address: 0x0067d0c0
+//
+// Stub function - restores all D3D resources after device reset
+// This is called after the device has been successfully reset.
+// TODO: Implement fully when we have resources to restore
+// ============================================================================
+
+void __cdecl RestoreResourcesAfterReset() {
+    // Original address: 0x0067d0c0
+
+    // TODO: Restore all D3D resources here
+    // This would include:
+    // - Recreate render targets
+    // - Recreate depth stencil surfaces
+    // - Reload textures
+    // - Recreate vertex buffers
+    // - Recreate index buffers
+    // - Restore render states
+    // - Etc.
+
+    // For now, this is a stub since we don't have resources yet
+}
+
+// ============================================================================
+// Function: CheckDeviceState (FUN_0067d310)
+// Original Address: 0x0067d310
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Checks the D3D device state and handles device lost scenarios.
+// This function should be called before rendering each frame.
+//
+// Returns:
+//   TRUE (1) if device is ready to render
+//   FALSE (0) if device is lost or an error occurred
+//
+// Device Lost Handling:
+// - D3DERR_DEVICELOST: Device is lost but cannot be reset yet. Sleep and retry.
+// - D3DERR_DEVICENOTRESET: Device is lost but ready to reset. Release resources,
+//   reset the device, then restore resources.
+// ============================================================================
+
+BOOL __cdecl CheckDeviceState() {
+    // Original address: 0x0067d310
+
+    // Check if device exists
+    if (g_pD3DDevice == nullptr) {
+        return TRUE;  // No device = no error (original behavior)
+    }
+
+    // Check device capabilities
+    DeviceCapabilitiesCheck();
+
+    // Test cooperative level (check if device is lost)
+    HRESULT hr = g_pD3DDevice->TestCooperativeLevel();
+
+    if (FAILED(hr)) {
+        // Device is lost
+        g_DeviceLost = TRUE;
+
+        if (hr == D3DERR_DEVICELOST) {
+            // Device is lost and cannot be reset yet
+            // Sleep for 50ms (0x32 = 50 decimal) and return false
+            Sleep(50);
+            return FALSE;
+        }
+        else if (hr == D3DERR_DEVICENOTRESET) {
+            // Device is lost but can be reset now
+
+            // Release all resources before reset
+            ReleaseResourcesBeforeReset();
+
+            // Reset the device using the stored present parameters
+            hr = g_pD3DDevice->Reset(&g_PresentParams);
+
+            if (FAILED(hr)) {
+                // Reset failed
+                return FALSE;
+            }
+
+            // Restore all resources after reset
+            RestoreResourcesAfterReset();
+        }
+        else {
+            // Unknown device lost state
+            LogMessage("Invalid device lost state %d\n", hr);
+            return FALSE;
+        }
+    }
+
+    // Device is ready
+    g_DeviceLost = FALSE;
+    return TRUE;
 }
 
 // ============================================================================
