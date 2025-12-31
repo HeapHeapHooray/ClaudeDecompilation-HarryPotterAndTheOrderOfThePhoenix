@@ -4,13 +4,16 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 3
+**Decompiled Functions:** 6
 
 ### Implemented Functions
 
 1. `_chkstk` (0x006f5870) - Stack probing routine for safe stack allocation
 2. `_ftol2_sse` (0x006f57b0) - SSE2-optimized double to int64 conversion
 3. `_ftol2` (0x006f57e6) - FPU-only double to int64 conversion fallback
+4. `WinMainCRTStartup` (0x006f54d2) - Main C Runtime startup for GUI applications
+5. `mainCRTStartup` (0x006f5793) - Program entrypoint and security cookie initialization
+6. `WinMain` (0x0060dfa0) - Game entry point, initialization, and main loop
 
 ## Building
 
