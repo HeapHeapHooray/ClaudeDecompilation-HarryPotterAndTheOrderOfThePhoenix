@@ -14,3 +14,4 @@ GUIDELINES:
 Do not use raw addresses, either use a global variable or a reference to a local object.
 Import libraries if needed, dont use IAT raw addresses.
 Don't implement things like a exception handler if it's already handled by C++ runtime.
+Make use of "TODO" comments, and make sure you complete TODOs too when possible.
