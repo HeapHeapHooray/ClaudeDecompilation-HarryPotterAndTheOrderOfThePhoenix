@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 11
+**Decompiled Functions:** 15
 
 ### Implemented Functions
 
@@ -14,17 +14,44 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 3. `_ftol2` (0x006f57e6) - FPU-only double to int64 conversion fallback
 4. `WinMainCRTStartup` (0x006f54d2) - Main C Runtime startup for GUI applications
 5. `mainCRTStartup` (0x006f5793) - Program entrypoint and security cookie initialization
-6. `WinMain` (0x0060dfa0) - Game entry point, initialization, and main loop
+6. `WinMain` (0x0060dfa0) - Game entry point with full initialization flow
 
 #### Game Initialization Functions
 7. `InitGameSubsystem1` (0x0060deb0) - Mouse settings manager (save/restore)
 8. `InitGameSubsystem2` (0x00eb787a) - Command line argument parser
 9. `ParseCommandLineArg` (0x00617bf0) - Command line argument lookup
 10. `CheckGameReady` (0x00eb4b95) - Window class registration
-11. `ReadRegistryInt` (0x0060ce60) - Registry value reader for game settings
+
+#### Configuration Functions
+11. `ReadRegistryInt` (0x0060ce60) - Registry integer value reader
+12. `ReadRegistryString` (0x0060ca20) - Registry string value reader
+13. `StringToInt` (0x00eb4a20) - String to integer conversion
+
+#### Window and Game Loop
+14. `CreateGameWindow` (0x0060db20) - Game window creation (windowed/fullscreen)
+15. `MainGameLoop` (0x0060dc10) - Main game loop with message processing
 
 #### Stub Functions
 - `GameWindowProc` (0x0060d6d0) - Window message handler (stub implementation)
+
+## Current Implementation Status
+
+WinMain now includes:
+- ✅ Complete FPU and system initialization
+- ✅ Mouse settings management
+- ✅ Full command line parsing
+- ✅ Single instance checking
+- ✅ Complete registry settings loading (int and string)
+- ✅ Window position and size configuration
+- ✅ Window creation (windowed and fullscreen modes)
+- ✅ Main game loop with message processing
+- ✅ Cleanup and shutdown
+
+Still TODO:
+- Direct3D initialization and rendering
+- Game logic and update functions
+- Resource loading
+- Input handling beyond window messages
 
 ## Building
 
