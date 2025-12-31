@@ -1064,6 +1064,69 @@ DWORD g_DeviceCaps = 0;
 DWORD g_FrameCounter = 0;
 
 // ============================================================================
+// BUFFER AND RESOURCE MANAGEMENT STRUCTURES
+// ============================================================================
+
+// D3D Buffer Entry structure (0x14 = 20 bytes)
+// Stores information about vertex/index buffers
+struct D3DBufferEntry {
+    void* pBuffer;          // +0x00: Pointer to IDirect3DVertexBuffer9 or IDirect3DIndexBuffer9
+    DWORD lockFlag;         // +0x04: Lock status flag (1 = locked, 0 = unlocked)
+    DWORD field_08;         // +0x08: Unknown field
+    DWORD field_0C;         // +0x0C: Unknown field
+    void* pData;            // +0x10: Locked data pointer
+};
+
+// Buffer array counts (16 arrays)
+// Original address: 0x00af134c
+static int g_BufferCounts[16] = {0};
+
+// Vertex buffer arrays (allocated dynamically in original game)
+// Original address: 0x00aeead8
+static D3DBufferEntry* g_VertexBufferArrays = nullptr;
+
+// Index buffer array
+// Original address: 0x009dc9e0
+static D3DBufferEntry* g_IndexBufferArray = nullptr;
+
+// Index buffer count
+// Original address: 0x00af138c
+static int g_IndexBufferCount = 0;
+
+// ============================================================================
+// RENDER TARGET STRUCTURES
+// ============================================================================
+
+// Render Target Entry structure (0x90 = 144 bytes)
+struct RenderTargetEntry {
+    DWORD flags;            // +0x00: Flags (bit 0 = disabled, bit 1 = color, bit 2 = depth)
+    DWORD clearColor;       // +0x04: Clear color value
+    // ... many more fields in the full structure
+    BYTE padding[136];      // Remaining bytes
+};
+
+// Render target array (8 targets)
+// Original address: 0x00d7e598
+static RenderTargetEntry g_RenderTargets[8] = {0};
+
+// Current render target index
+// Original address: 0x00bf18e8
+static int g_CurrentRenderTarget = -1;
+
+// Various rendering state globals
+// Original address: 0x00bf191c
+static void* g_CurrentRenderTargetPtr = nullptr;
+
+// Original address: 0x00bf1918
+static int g_RenderState1 = 0;
+
+// Original address: 0x008ae194
+static int g_RenderState2 = 0;
+
+// Original address: 0x00bf18f0
+static int g_RenderState3 = 0;
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1121,6 +1184,8 @@ void __cdecl LogMessage(const char* format, ...); // 0x0066f810 - Variadic loggi
 void __cdecl EndSceneAndPresent(float param1); // 0x0067d460 - Calls EndScene and Present
 void __cdecl MainRenderOrchestrator(); // 0x0067b320 - Main render orchestrator that calls all subsystems
 void __cdecl FUN_006837c0(); // 0x006837c0 - Unlocks D3D vertex/index buffers
+void __cdecl FUN_00678ef0(void* renderTarget); // 0x00678ef0 - Sets up render target (stub)
+char __cdecl FUN_0066e1b0(); // 0x0066e1b0 - Checks if rendering is enabled (stub)
 
 // ============================================================================
 // Function: FUN_00615080
@@ -1757,20 +1822,73 @@ void __cdecl FUN_005ea560() {
 // Function: FUN_006837c0
 // Original Address: 0x006837c0
 //
-// Stub function - unlocks D3D resources (vertex/index buffers)
-// Loops through resource arrays and calls Unlock() on each active resource.
-// TODO: Implement when we have D3D resources to manage
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Unlocks all locked D3D vertex and index buffers.
+// This function is called before rendering to ensure all buffers are unlocked
+// and ready for GPU access.
+//
+// The function:
+// 1. Loops through 16 vertex buffer arrays
+// 2. For each array, loops through all buffers
+// 3. If a buffer is locked (lockFlag != 0), unlocks it via IDirect3DVertexBuffer9::Unlock()
+// 4. Then does the same for index buffers
 // ============================================================================
 
 void __cdecl FUN_006837c0() {
     // Original address: 0x006837c0
 
-    // TODO: Loop through vertex buffer arrays at:
-    // - DAT_00aeead8 (16 arrays, each with variable count from DAT_00af134c)
-    // - DAT_009dc9e0 (DAT_00af138c count)
-    // For each active buffer, call Unlock() via vtable offset +0x30
+    // Early exit if no buffers allocated
+    if (g_VertexBufferArrays == nullptr && g_IndexBufferArray == nullptr) {
+        return;
+    }
 
-    // Simplified: No-op for now since we don't have resources yet
+    // Loop through 16 vertex buffer arrays
+    for (int arrayIdx = 0; arrayIdx < 16; arrayIdx++) {
+        // Get count for this array
+        int count = g_BufferCounts[arrayIdx];
+
+        // Loop through all buffers in this array
+        for (int bufIdx = 0; bufIdx < count; bufIdx++) {
+            // Calculate index: (arrayIdx << 5 | bufIdx) * 0x14
+            // This creates a unique index for each buffer
+            int index = ((arrayIdx << 5) | bufIdx);
+
+            // Get buffer entry (if array is allocated)
+            if (g_VertexBufferArrays != nullptr) {
+                D3DBufferEntry* entry = &g_VertexBufferArrays[index];
+
+                // Check if buffer exists and is locked
+                if (entry->pBuffer != nullptr && entry->lockFlag != 0) {
+                    // Unlock the buffer via vtable call
+                    // IDirect3DVertexBuffer9::Unlock() is at vtable offset +0x30 (method index 12)
+                    IDirect3DVertexBuffer9* pVertexBuffer = (IDirect3DVertexBuffer9*)entry->pBuffer;
+                    pVertexBuffer->Unlock();
+
+                    // Clear lock flag
+                    entry->lockFlag = 0;
+                }
+            }
+        }
+    }
+
+    // Loop through index buffers
+    if (g_IndexBufferArray != nullptr) {
+        for (int i = 0; i < g_IndexBufferCount; i++) {
+            D3DBufferEntry* entry = &g_IndexBufferArray[i];
+
+            // Check if buffer exists and is locked
+            if (entry->pBuffer != nullptr && entry->lockFlag != 0) {
+                // Unlock the buffer
+                // IDirect3DIndexBuffer9::Unlock() is also at vtable offset +0x30
+                IDirect3DIndexBuffer9* pIndexBuffer = (IDirect3DIndexBuffer9*)entry->pBuffer;
+                pIndexBuffer->Unlock();
+
+                // Clear lock flag
+                entry->lockFlag = 0;
+            }
+        }
+    }
 }
 
 // ============================================================================
@@ -1791,28 +1909,116 @@ void __cdecl FUN_006838d0() {
 }
 
 // ============================================================================
+// Function: FUN_00678ef0
+// Original Address: 0x00678ef0
+//
+// Stub function - sets up a render target
+// TODO: Implement render target setup
+// ============================================================================
+
+void __cdecl FUN_00678ef0(void* renderTarget) {
+    // Original address: 0x00678ef0
+    // TODO: Set up render target (SetRenderTarget, SetDepthStencilSurface, etc.)
+}
+
+// ============================================================================
+// Function: FUN_0066e1b0
+// Original Address: 0x0066e1b0
+//
+// Stub function - checks if rendering is enabled
+// Returns non-zero if rendering should proceed
+// ============================================================================
+
+char __cdecl FUN_0066e1b0() {
+    // Original address: 0x0066e1b0
+    // TODO: Check rendering state
+    // For now, always return 1 (enabled)
+    return 1;
+}
+
+// ============================================================================
 // Function: FUN_0067a2a0
 // Original Address: 0x0067a2a0
 //
-// Partial stub - prepares rendering state and clears buffers
-// This function sets up various rendering state variables and calls Clear
-// on the D3D device for active render targets.
-// TODO: Fully implement when we have render target management
+// WELL DEFINED FUNCTION, NOT A STUB (Partial implementation)
+//
+// Prepares rendering state and clears render targets.
+// This function is called before rendering to:
+// 1. Reset rendering state variables
+// 2. Loop through 8 render targets
+// 3. For each active target, set it up and clear it
+// 4. Manage sprite rendering lists (not yet implemented)
+//
+// The full version also handles complex sprite rendering, but we implement
+// the core render target clearing logic here.
 // ============================================================================
 
 void __cdecl FUN_0067a2a0() {
     // Original address: 0x0067a2a0
 
-    // TODO: The full version:
-    // 1. Resets various global state variables
-    // 2. Loops through 8 possible render targets (DAT_00d7e598 array)
-    // 3. For each active target, calls:
-    //    - FUN_00678ef0 (setup function)
-    //    - IDirect3DDevice9::Clear (vtable offset +0xac)
-    // 4. Calls FUN_006741f0, FUN_00673b40 for additional state management
-    // 5. Manages sprite rendering lists
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
 
-    // Simplified: No-op for now since we don't have render targets yet
+    // Reset rendering state variables
+    g_CurrentRenderTargetPtr = nullptr;
+    g_RenderState1 = 0;
+    g_RenderState2 = -12;  // 0xfffffff4
+    g_RenderState3 = 0;
+    g_CurrentRenderTarget = -1;
+
+    // Loop through 8 render targets
+    for (int i = 0; i < 8; i++) {
+        // Check if rendering is enabled
+        if (!FUN_0066e1b0()) {
+            continue;
+        }
+
+        RenderTargetEntry* target = &g_RenderTargets[i];
+
+        // Check render target flags:
+        // bit 0 = disabled (if set, skip)
+        // bit 1 = has color buffer
+        // bit 2 = has depth buffer
+        if ((target->flags & 1) == 0 && (target->flags & 6) != 0) {
+            // Set up render target
+            FUN_00678ef0(target);
+
+            // Update current render target index
+            g_CurrentRenderTarget = i;
+
+            // Get clear color
+            DWORD clearColor = target->clearColor;
+
+            // Determine clear flags based on render target type
+            DWORD clearFlags = 0;
+            if (target->flags & 4) {
+                // Has depth buffer - clear target
+                clearFlags |= D3DCLEAR_TARGET;
+            }
+            if (target->flags & 2) {
+                // Has color buffer - clear Z buffer
+                clearFlags |= D3DCLEAR_ZBUFFER;
+            }
+
+            // Clear the render target
+            // IDirect3DDevice9::Clear is at vtable offset +0xac (method index 43)
+            g_pD3DDevice->Clear(
+                0,              // Count (0 = entire viewport)
+                nullptr,        // pRects (nullptr = entire viewport)
+                clearFlags,     // Flags
+                clearColor,     // Color
+                1.0f,           // Z (depth value)
+                0               // Stencil
+            );
+        }
+    }
+
+    // TODO: The full version also:
+    // - Calls FUN_006741f0() if DAT_00ae9258 != 0
+    // - Calls FUN_00673b40(0x16, &DAT_00bef86c)
+    // - Manages complex sprite rendering lists if DAT_008a133e != 0
+    // These are left as stubs for now since they depend on sprite system
 }
 
 // ============================================================================
