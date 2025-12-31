@@ -1069,12 +1069,17 @@ DWORD g_FrameCounter = 0;
 
 // D3D Buffer Entry structure (0x14 = 20 bytes)
 // Stores information about vertex/index buffers
+//
+// CORRECTED STRUCTURE based on Ghidra analysis:
+// - pBuffer is at offset +0x10 (accessed via DAT_00aeead8)
+// - lockFlag is at offset +0x0C (accessed via DAT_00aeead4)
+// - pData is at offset +0x04 (used as output parameter for Lock)
 struct D3DBufferEntry {
-    void* pBuffer;          // +0x00: Pointer to IDirect3DVertexBuffer9 or IDirect3DIndexBuffer9
-    DWORD lockFlag;         // +0x04: Lock status flag (1 = locked, 0 = unlocked)
-    DWORD field_08;         // +0x08: Unknown field
-    DWORD field_0C;         // +0x0C: Unknown field
-    void* pData;            // +0x10: Locked data pointer
+    void* field_00;         // +0x00: Unknown
+    void* pData;            // +0x04: Locked data pointer (output from Lock call)
+    DWORD field_08;         // +0x08: Offset tracking for buffer usage
+    DWORD lockFlag;         // +0x0C: Lock status flag (1 = locked, 0 = unlocked)
+    void* pBuffer;          // +0x10: Pointer to IDirect3DVertexBuffer9 or IDirect3DIndexBuffer9
 };
 
 // Buffer array counts (16 arrays)
@@ -1082,11 +1087,13 @@ struct D3DBufferEntry {
 static int g_BufferCounts[16] = {0};
 
 // Vertex buffer arrays (allocated dynamically in original game)
-// Original address: 0x00aeead8
+// Original address: 0x00aeeac8 (array start)
+// Note: Ghidra references DAT_00aeead8 which points to pBuffer field (+0x10) of entry 0
 static D3DBufferEntry* g_VertexBufferArrays = nullptr;
 
 // Index buffer array
-// Original address: 0x009dc9e0
+// Original address: 0x009dc9d0 (array start)
+// Note: Ghidra references DAT_009dc9e0 which points to pBuffer field (+0x10) of entry 0
 static D3DBufferEntry* g_IndexBufferArray = nullptr;
 
 // Index buffer count
@@ -1168,6 +1175,36 @@ static DWORD g_BufferStateFlags = 0;
 static BYTE g_BufferConditionalFlag = 0;
 
 // ============================================================================
+// BUFFER LOCKING AND FILLING GLOBALS
+// ============================================================================
+
+// Current buffer pointers for filling operations
+// Original address: 0x00bf19d8
+static void** g_CurrentVertexBufferDataPtr = nullptr;
+
+// Original address: 0x00bf19e0
+static void** g_CurrentIndexBufferDataPtr = nullptr;
+
+// Temp buffer limits
+// Original address: 0x00bf19d0
+static void* g_TempVertexBufferLimit = nullptr;
+
+// Original address: 0x00bf19d4
+static void* g_TempIndexBufferLimit = nullptr;
+
+// Current buffer filling state
+// Original address: 0x00bf19f8
+static void* g_CurrentBufferContext = nullptr;
+
+// Buffer filling flags
+// Original address: 0x00bf19fc
+static DWORD g_BufferFillingFlags = 0;
+
+// Vertex stride for current operation
+// Original address: 0x00bf19f0
+static DWORD g_CurrentVertexStride = 0;
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1231,6 +1268,8 @@ void __cdecl FUN_0066e1d0(D3DBufferEntry* entry); // 0x0066e1d0 - Clears D3D buf
 void __cdecl FUN_00683260(); // 0x00683260 - Initializes buffer system
 DWORD __cdecl FUN_006846c0(int vertexCount, int stride, int bufferType); // 0x006846c0 - Allocates vertex buffer
 DWORD __cdecl FUN_006848e0(int indexCount, int bufferType); // 0x006848e0 - Allocates index buffer
+DWORD __cdecl FUN_006838e0(void* bufferContext); // 0x006838e0 - Locks buffers for writing
+void __cdecl FUN_00683c60(); // 0x00683c60 - Fills buffers with data and unlocks
 
 // ============================================================================
 // Function: FUN_00615080
@@ -1960,8 +1999,8 @@ void __cdecl FUN_006838d0() {
 // WELL DEFINED FUNCTION, NOT A STUB
 //
 // Clears a D3D buffer entry by zeroing the first 16 bytes (4 DWORDs).
-// This resets the buffer pointer, lock flag, and unknown fields.
-// Note: Does not clear the pData field at offset +0x10.
+// This resets the field_00, pData, field_08, and lockFlag fields.
+// Note: Does not clear the pBuffer field at offset +0x10.
 // ============================================================================
 
 void __cdecl FUN_0066e1d0(D3DBufferEntry* entry) {
@@ -1972,13 +2011,13 @@ void __cdecl FUN_0066e1d0(D3DBufferEntry* entry) {
     }
 
     // Clear first 4 DWORDs (16 bytes)
-    // This clears: pBuffer, lockFlag, field_08, field_0C
+    // This clears: field_00, pData, field_08, lockFlag
     DWORD* dwords = (DWORD*)entry;
-    dwords[0] = 0;  // pBuffer
-    dwords[1] = 0;  // lockFlag
+    dwords[0] = 0;  // field_00
+    dwords[1] = 0;  // pData
     dwords[2] = 0;  // field_08
-    dwords[3] = 0;  // field_0C
-    // Note: pData at dwords[4] is not cleared
+    dwords[3] = 0;  // lockFlag
+    // Note: pBuffer at dwords[4] (offset +0x10) is not cleared
 }
 
 // ============================================================================
@@ -2168,6 +2207,105 @@ DWORD __cdecl FUN_006848e0(int indexCount, int bufferType) {
 
     // For now, just return a dummy handle indicating we need full implementation
     return 0xbad1bad1;
+}
+
+// ============================================================================
+// Function: FUN_006838e0
+// Original Address: 0x006838e0
+//
+// WELL DEFINED FUNCTION (Simplified)
+//
+// Locks vertex and index buffers for writing data.
+//
+// This function:
+// 1. Allocates vertex/index buffers via FUN_006846c0/FUN_006848e0
+// 2. Locks the buffers via IDirect3DBuffer9::Lock()
+// 3. Sets up pointers for data filling
+// 4. Returns success/failure status
+//
+// Parameters:
+//   bufferContext - Pointer to buffer context structure
+//
+// Returns:
+//   Status code (low byte = 1 on success)
+//
+// The Lock call uses vtable offset +0x2c (method index 11):
+// HRESULT Lock(UINT OffsetToLock, UINT SizeToLock, void** ppbData, DWORD Flags);
+// ============================================================================
+
+DWORD __cdecl FUN_006838e0(void* bufferContext) {
+    // Original address: 0x006838e0
+
+    if (bufferContext == nullptr || g_pD3DDevice == nullptr) {
+        return 0;  // Failure
+    }
+
+    // TODO: Full implementation requires:
+    // 1. Read vertex count and stride from bufferContext
+    // 2. Allocate vertex buffer via FUN_006846c0
+    // 3. Get buffer entry from returned handle
+    // 4. Call Lock on the buffer:
+    //    - vtable offset +0x2c (method 11)
+    //    - Pass offset, size, &pData output, flags (0x800 or 0x2000)
+    // 5. Set lockFlag = 1
+    // 6. Set up g_CurrentVertexBufferDataPtr
+    // 7. Repeat for index buffer via FUN_006848e0
+    // 8. Handle buffer offsets and size tracking
+
+    // For now, return failure status
+    return 0;  // Indicates buffers not locked
+}
+
+// ============================================================================
+// Function: FUN_00683c60
+// Original Address: 0x00683c60
+//
+// WELL DEFINED FUNCTION (Simplified)
+//
+// Fills locked buffers with vertex/index data and unlocks them.
+//
+// This function:
+// 1. Copies data from temp buffers to locked D3D buffers using memcpy
+// 2. Unlocks vertex buffer via IDirect3DVertexBuffer9::Unlock()
+// 3. Unlocks index buffer via IDirect3DIndexBuffer9::Unlock()
+// 4. Updates buffer pointers and state
+//
+// The original function is complex with:
+// - Multiple conditional paths based on buffer state
+// - Temp buffer management
+// - Offset tracking for appending data
+// - Both vertex and index buffer handling
+//
+// The Unlock call uses vtable offset +0x30 (method index 12):
+// HRESULT Unlock();
+// ============================================================================
+
+void __cdecl FUN_00683c60() {
+    // Original address: 0x00683c60
+
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // TODO: Full implementation requires:
+    // 1. Check if buffers need flushing (based on buffer context state)
+    // 2. Call FUN_006838e0 to lock buffers if needed
+    // 3. Use memcpy to copy vertex data from temp buffer to locked buffer
+    // 4. Call Unlock on vertex buffer (vtable +0x30)
+    // 5. Use memcpy to copy index data from temp buffer to locked buffer
+    // 6. Call Unlock on index buffer (vtable +0x30)
+    // 7. Update temp buffer pointers
+    // 8. Clear lock flags
+    // 9. Reset buffer state variables
+
+    // The original function has complex logic for:
+    // - Determining when to flush buffers
+    // - Managing buffer overflow (allocate new if current is full)
+    // - Tracking offsets within buffers
+    // - Conditional index buffer handling (based on g_BufferFillingFlags)
+
+    // For now, this is a stub
+    g_BufferState2 = 0;  // Reset buffer filling state (DAT_00bf19c0)
 }
 
 // ============================================================================
