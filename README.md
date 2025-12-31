@@ -4,16 +4,27 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 6
+**Decompiled Functions:** 11
 
 ### Implemented Functions
 
+#### CRT and Startup Functions
 1. `_chkstk` (0x006f5870) - Stack probing routine for safe stack allocation
 2. `_ftol2_sse` (0x006f57b0) - SSE2-optimized double to int64 conversion
 3. `_ftol2` (0x006f57e6) - FPU-only double to int64 conversion fallback
 4. `WinMainCRTStartup` (0x006f54d2) - Main C Runtime startup for GUI applications
 5. `mainCRTStartup` (0x006f5793) - Program entrypoint and security cookie initialization
 6. `WinMain` (0x0060dfa0) - Game entry point, initialization, and main loop
+
+#### Game Initialization Functions
+7. `InitGameSubsystem1` (0x0060deb0) - Mouse settings manager (save/restore)
+8. `InitGameSubsystem2` (0x00eb787a) - Command line argument parser
+9. `ParseCommandLineArg` (0x00617bf0) - Command line argument lookup
+10. `CheckGameReady` (0x00eb4b95) - Window class registration
+11. `ReadRegistryInt` (0x0060ce60) - Registry value reader for game settings
+
+#### Stub Functions
+- `GameWindowProc` (0x0060d6d0) - Window message handler (stub implementation)
 
 ## Building
 
