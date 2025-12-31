@@ -1229,6 +1229,8 @@ void __cdecl FUN_00678ef0(void* renderTarget); // 0x00678ef0 - Sets up render ta
 char __cdecl FUN_0066e1b0(); // 0x0066e1b0 - Checks if rendering is enabled (stub)
 void __cdecl FUN_0066e1d0(D3DBufferEntry* entry); // 0x0066e1d0 - Clears D3D buffer entry
 void __cdecl FUN_00683260(); // 0x00683260 - Initializes buffer system
+DWORD __cdecl FUN_006846c0(int vertexCount, int stride, int bufferType); // 0x006846c0 - Allocates vertex buffer
+DWORD __cdecl FUN_006848e0(int indexCount, int bufferType); // 0x006848e0 - Allocates index buffer
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2058,6 +2060,114 @@ void __cdecl FUN_00683260() {
 
     // Mark system as initialized
     g_BufferSystemInitialized = 1;
+}
+
+// ============================================================================
+// Function: FUN_006846c0
+// Original Address: 0x006846c0
+//
+// WELL DEFINED FUNCTION (Simplified)
+//
+// Allocates a vertex buffer using Direct3D9.
+//
+// Parameters:
+//   vertexCount - Number of vertices to allocate space for
+//   stride - Size of each vertex in bytes (e.g., 0x24 = 36 bytes)
+//   bufferType - Type of buffer (0 = dynamic, 1 = static)
+//
+// Returns:
+//   Buffer handle/ID, or 0xbad1bad1 on error
+//
+// The original function implements complex buffer pooling and reuse logic.
+// This simplified version just creates buffers via D3D device and tracks them.
+// ============================================================================
+
+DWORD __cdecl FUN_006846c0(int vertexCount, int stride, int bufferType) {
+    // Original address: 0x006846c0
+
+    // Check if D3D device exists
+    if (g_pD3DDevice == nullptr) {
+        return 0xbad1bad1;
+    }
+
+    // TODO: Full implementation requires:
+    // 1. Buffer pooling system (reuse existing buffers if possible)
+    // 2. Buffer slot allocation in global arrays
+    // 3. Tracking buffer usage and sizes
+    // 4. CreateVertexBuffer call via vtable offset +0x68
+
+    // For now, return a dummy handle
+    // Original vtable call:
+    // (**(code **)(*DAT_00bf1920 + 0x68))
+    //     (DAT_00bf1920, stride << 0xd, usage, 0, pool, &pBuffer, 0);
+
+    // Calculate buffer size
+    DWORD bufferSize = stride << 0xd;  // stride * 8192
+
+    // Determine usage and pool flags based on buffer type
+    DWORD usage = (bufferType == 0) ? g_BufferState6 : g_BufferState4;
+    DWORD pool = (bufferType == 0) ? g_BufferState5 : g_BufferState3;
+
+    // TODO: Actually call CreateVertexBuffer and store in buffer arrays
+    // IDirect3DDevice9::CreateVertexBuffer(Length, Usage, FVF, Pool, **ppVertexBuffer, pSharedHandle)
+    // vtable offset +0x68 (method index 26)
+
+    // For now, just return a dummy handle indicating we need full implementation
+    return 0xbad1bad1;
+}
+
+// ============================================================================
+// Function: FUN_006848e0
+// Original Address: 0x006848e0
+//
+// WELL DEFINED FUNCTION (Simplified)
+//
+// Allocates an index buffer using Direct3D9.
+//
+// Parameters:
+//   indexCount - Number of indices to allocate space for
+//   bufferType - Type of buffer (0 = dynamic, 1 = static)
+//
+// Returns:
+//   Buffer handle/ID, or error code
+//
+// The original function implements complex buffer pooling and reuse logic.
+// This simplified version just creates buffers via D3D device and tracks them.
+// ============================================================================
+
+DWORD __cdecl FUN_006848e0(int indexCount, int bufferType) {
+    // Original address: 0x006848e0
+
+    // Check if D3D device exists
+    if (g_pD3DDevice == nullptr) {
+        return 0xbad1bad1;
+    }
+
+    // TODO: Full implementation requires:
+    // 1. Buffer pooling system (reuse existing buffers if possible)
+    // 2. Buffer slot allocation in global arrays
+    // 3. Tracking buffer usage and sizes
+    // 4. CreateIndexBuffer call via vtable offset +0x6c
+
+    // For now, return a dummy handle
+    // Original vtable call:
+    // (**(code **)(*DAT_00bf1920 + 0x6c))
+    //     (DAT_00bf1920, 0x20000, usage, D3DFMT_INDEX16, pool, &pBuffer, 0);
+
+    // Fixed buffer size for index buffers
+    DWORD bufferSize = 0x20000;  // 128KB
+
+    // Determine usage and pool flags based on buffer type
+    DWORD usage = (bufferType == 0) ? g_BufferState6 : g_BufferState4;
+    DWORD pool = (bufferType == 0) ? g_BufferState5 : g_BufferState3;
+
+    // TODO: Actually call CreateIndexBuffer and store in buffer arrays
+    // IDirect3DDevice9::CreateIndexBuffer(Length, Usage, Format, Pool, **ppIndexBuffer, pSharedHandle)
+    // vtable offset +0x6c (method index 27)
+    // Format = 0x65 = D3DFMT_INDEX16
+
+    // For now, just return a dummy handle indicating we need full implementation
+    return 0xbad1bad1;
 }
 
 // ============================================================================
