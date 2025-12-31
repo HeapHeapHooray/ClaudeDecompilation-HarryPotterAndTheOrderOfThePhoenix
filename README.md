@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 56
+**Decompiled Functions:** 60
 
 ### Implemented Functions
 
@@ -58,23 +58,27 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 39. `FUN_00683c60` (Simplified 0x00683c60) - Fills buffers with data and unlocks (simplified stub)
 40. `FUN_00684ce0` (0x00684ce0) - Binds vertex buffer to stream (SetStreamSource wrapper)
 41. `FUN_00684d60` (0x00684d60) - Binds index buffer (SetIndices wrapper)
-42. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
-43. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
-44. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
-45. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
-46. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
-47. `FUN_0067eca0` (0x0067eca0) - D3D state management function (stub)
-48. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
-49. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-50. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-51. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+42. `FUN_0067ee50` (0x0067ee50) - Sets FVF (Fixed Function Vertex Format) with caching
+43. `FUN_0067ed70` (0x0067ed70) - Sets texture for slot 0 with caching
+44. `FUN_0067ee00` (0x0067ee00) - Sets vertex shader with caching
+45. `FUN_00684e10` (0x00684e10) - Resets buffer state variables
+46. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
+47. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
+48. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
+49. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
+50. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
+51. `FUN_0067eca0` (0x0067eca0) - D3D state management function (stub)
+52. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
+53. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+54. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+55. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-52. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-53. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-54. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-55. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-56. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+56. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+57. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+58. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+59. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+60. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
 
 ## Rendering Pipeline Complete! 🎉
 

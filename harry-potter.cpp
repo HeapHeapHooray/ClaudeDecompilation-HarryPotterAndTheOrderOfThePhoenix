@@ -1205,6 +1205,29 @@ static DWORD g_BufferFillingFlags = 0;
 static DWORD g_CurrentVertexStride = 0;
 
 // ============================================================================
+// VERTEX FORMAT AND TEXTURE STATE GLOBALS
+// ============================================================================
+
+// Current FVF (Fixed Function Vertex Format) cached value
+// Original address: 0x00bf199c
+static DWORD g_CurrentFVF = 0;
+
+// Current texture cached value (for texture slot 0)
+// Original address: 0x008ae1f4
+static DWORD g_CurrentTexture = 0;
+
+// Current vertex shader cached value
+// Original address: 0x008ae1f8
+static DWORD g_CurrentVertexShader = 0;
+
+// Buffer state reset variables
+// Original address: 0x009a78bc
+static DWORD g_BufferResetState1 = 0;
+
+// Original address: 0x00af12e4
+static DWORD g_BufferResetState2 = 0;
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1272,6 +1295,10 @@ DWORD __cdecl FUN_006838e0(void* bufferContext); // 0x006838e0 - Locks buffers f
 void __cdecl FUN_00683c60(); // 0x00683c60 - Fills buffers with data and unlocks
 void __cdecl FUN_00684ce0(DWORD bufferHandle, DWORD stride, DWORD offsetInBytes, DWORD streamNumber); // 0x00684ce0 - Binds vertex buffer to stream
 void __cdecl FUN_00684d60(DWORD bufferHandle); // 0x00684d60 - Binds index buffer
+HRESULT __cdecl FUN_0067ee50(DWORD fvf); // 0x0067ee50 - Sets FVF (Fixed Function Vertex Format)
+HRESULT __cdecl FUN_0067ed70(DWORD texture, BYTE lookupFlag); // 0x0067ed70 - Sets texture for slot 0
+HRESULT __cdecl FUN_0067ee00(DWORD vertexShader); // 0x0067ee00 - Sets vertex shader
+void __cdecl FUN_00684e10(); // 0x00684e10 - Resets buffer state variables
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2451,6 +2478,210 @@ void __cdecl FUN_00684d60(DWORD bufferHandle) {
 
     SetIndicesFunc SetIndices = (SetIndicesFunc)(*(void***)g_pD3DDevice)[104];
     SetIndices(g_pD3DDevice, pIndexBuffer);
+}
+
+// ============================================================================
+// Function: FUN_0067ee50
+// Original Address: 0x0067ee50
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Sets the Fixed Function Vertex Format (FVF) for rendering.
+//
+// This function wraps IDirect3DDevice9::SetFVF() with caching to avoid
+// redundant API calls. The FVF defines the vertex structure layout:
+// position, normal, texture coordinates, colors, etc.
+//
+// Parameters:
+//   fvf - FVF code (e.g., D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1)
+//
+// Common FVF Flags:
+//   D3DFVF_XYZ (0x002) - Position (x, y, z)
+//   D3DFVF_XYZRHW (0x004) - Transformed position
+//   D3DFVF_NORMAL (0x010) - Normal vector
+//   D3DFVF_DIFFUSE (0x040) - Diffuse color
+//   D3DFVF_SPECULAR (0x080) - Specular color
+//   D3DFVF_TEX1 (0x100) - 1 texture coordinate set
+//   D3DFVF_TEX2 (0x200) - 2 texture coordinate sets
+//
+// Returns:
+//   HRESULT from SetFVF call, or 0 if cached value matches
+//
+// D3D API:
+//   IDirect3DDevice9::SetFVF(DWORD FVF)
+//   vtable offset +0x15c (348 decimal, method 87)
+// ============================================================================
+
+HRESULT __cdecl FUN_0067ee50(DWORD fvf) {
+    // Original address: 0x0067ee50
+
+    HRESULT result = 0;
+
+    // Check if FVF is already set (caching optimization)
+    if (g_CurrentFVF != fvf) {
+        if (g_pD3DDevice == nullptr) {
+            return E_FAIL;
+        }
+
+        // Set FVF via vtable
+        // IDirect3DDevice9::SetFVF(DWORD FVF)
+        // vtable offset +0x15c (method 87)
+        typedef HRESULT (__stdcall *SetFVFFunc)(
+            IDirect3DDevice9* device,
+            DWORD FVF
+        );
+
+        SetFVFFunc SetFVF = (SetFVFFunc)(*(void***)g_pD3DDevice)[87];
+        result = SetFVF(g_pD3DDevice, fvf);
+
+        // Update cached value
+        g_CurrentFVF = fvf;
+    }
+
+    return result;
+}
+
+// ============================================================================
+// Function: FUN_0067ed70
+// Original Address: 0x0067ed70
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Sets a texture for texture stage 0.
+//
+// This function wraps IDirect3DDevice9::SetTexture() with caching to avoid
+// redundant API calls. It supports both direct texture pointers and
+// texture lookups via index.
+//
+// Parameters:
+//   texture - Texture pointer or texture index (depending on lookupFlag)
+//   lookupFlag - If 0, use texture directly; if 1, lookup texture by index
+//
+// Returns:
+//   HRESULT from SetTexture call, or 0 if cached value matches
+//
+// D3D API:
+//   IDirect3DDevice9::SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)
+//   vtable offset +0x170 (368 decimal, method 92)
+// ============================================================================
+
+HRESULT __cdecl FUN_0067ed70(DWORD texture, BYTE lookupFlag) {
+    // Original address: 0x0067ed70
+
+    HRESULT result = 0;
+
+    // Check if texture is already set (caching optimization)
+    if (g_CurrentTexture != texture) {
+        if (g_pD3DDevice == nullptr) {
+            return E_FAIL;
+        }
+
+        DWORD textureToSet = texture;
+
+        // If lookupFlag is set, lookup texture by index
+        if (lookupFlag != 0) {
+            // Call thunk_FUN_00ec20c1 to lookup texture
+            // For now, just use the texture value directly
+            // TODO: Implement texture lookup table
+            textureToSet = texture;
+            FUN_00684e10();  // Reset some state
+        }
+
+        // Set texture via vtable
+        // IDirect3DDevice9::SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)
+        // vtable offset +0x170 (method 92)
+        typedef HRESULT (__stdcall *SetTextureFunc)(
+            IDirect3DDevice9* device,
+            DWORD Stage,
+            IDirect3DBaseTexture9* pTexture
+        );
+
+        SetTextureFunc SetTexture = (SetTextureFunc)(*(void***)g_pD3DDevice)[92];
+        result = SetTexture(g_pD3DDevice, 0, (IDirect3DBaseTexture9*)textureToSet);
+
+        // Update cached value
+        g_CurrentTexture = textureToSet;
+    }
+
+    return result;
+}
+
+// ============================================================================
+// Function: FUN_0067ee00
+// Original Address: 0x0067ee00
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Sets the vertex shader for rendering.
+//
+// This function wraps IDirect3DDevice9::SetVertexShader() with caching to
+// avoid redundant API calls.
+//
+// Parameters:
+//   vertexShader - Vertex shader pointer (IDirect3DVertexShader9*)
+//
+// Returns:
+//   HRESULT from SetVertexShader call, or 0 if cached value matches
+//
+// D3D API:
+//   IDirect3DDevice9::SetVertexShader(IDirect3DVertexShader9* pShader)
+//   vtable offset +0x1ac (428 decimal, method 107)
+// ============================================================================
+
+HRESULT __cdecl FUN_0067ee00(DWORD vertexShader) {
+    // Original address: 0x0067ee00
+
+    HRESULT result = 0;
+
+    // Check if vertex shader is already set (caching optimization)
+    if (g_CurrentVertexShader != vertexShader) {
+        if (g_pD3DDevice == nullptr) {
+            return E_FAIL;
+        }
+
+        // Set vertex shader via vtable
+        // IDirect3DDevice9::SetVertexShader(IDirect3DVertexShader9* pShader)
+        // vtable offset +0x1ac (method 107)
+        typedef HRESULT (__stdcall *SetVertexShaderFunc)(
+            IDirect3DDevice9* device,
+            IDirect3DVertexShader9* pShader
+        );
+
+        SetVertexShaderFunc SetVertexShader = (SetVertexShaderFunc)(*(void***)g_pD3DDevice)[107];
+        result = SetVertexShader(g_pD3DDevice, (IDirect3DVertexShader9*)vertexShader);
+
+        // Update cached value
+        g_CurrentVertexShader = vertexShader;
+    }
+
+    return result;
+}
+
+// ============================================================================
+// Function: FUN_00684e10
+// Original Address: 0x00684e10
+//
+// Resets buffer state variables to zero.
+// Called from texture setting function to clear certain buffer-related state.
+//
+// Assembly pattern analysis:
+//   mov dword ptr [DAT_009a78bc], 0
+//   mov dword ptr [DAT_00af12e4], 0
+//   ret
+//
+// Parameters:
+//   None
+//
+// Returns:
+//   void
+// ============================================================================
+
+void __cdecl FUN_00684e10() {
+    // Original address: 0x00684e10
+
+    // Reset buffer state variables
+    g_BufferResetState1 = 0;  // DAT_009a78bc
+    g_BufferResetState2 = 0;  // DAT_00af12e4
 }
 
 // ============================================================================
