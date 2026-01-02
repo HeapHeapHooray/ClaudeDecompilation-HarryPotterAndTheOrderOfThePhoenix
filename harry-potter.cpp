@@ -4209,7 +4209,13 @@ void __cdecl RenderFrame() {
 
 void __cdecl InitializeGameSystems() {
     // Original address: 0x00ec64f9
-    // TODO: Implement game systems initialization
+
+    // Initialize render target 0 (primary render target)
+    // This allows rendering to happen
+    g_RenderTargets[0].flags = 0x06;  // bit 1 (color) | bit 2 (depth) = 0x06
+    g_RenderTargets[0].clearColor = 0xFF000060;  // Dark blue background (ARGB)
+
+    // TODO: Implement full game systems initialization
     // This would typically initialize:
     // - Texture manager
     // - Shader system

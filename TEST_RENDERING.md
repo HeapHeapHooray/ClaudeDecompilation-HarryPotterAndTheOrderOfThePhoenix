@@ -28,6 +28,8 @@ make
 
 This will create `harry.potter.exe`.
 
+**Note:** The render target must be initialized for rendering to work. This is now done automatically in `InitializeGameSystems()` which sets up render target 0 with proper flags and a dark blue clear color.
+
 ### Step 2: Run the Game
 
 ```bash
