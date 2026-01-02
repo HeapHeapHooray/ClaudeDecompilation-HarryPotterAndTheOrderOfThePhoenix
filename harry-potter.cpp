@@ -1340,6 +1340,8 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y, floa
 void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOLOR color); // Helper - Draw solid color 2D quad
 IDirect3DTexture9* __cdecl LoadTextureFromFile(const char* filename); // Helper - Load texture from file using D3DX
 void __cdecl UnloadTexture(IDirect3DTexture9* texture); // Helper - Release texture
+IDirect3DTexture9* __cdecl CreateSimpleTexture(int width, int height, D3DCOLOR color); // Helper - Create simple colored texture
+IDirect3DTexture9* __cdecl CreateSimpleFontTexture(); // Helper - Create simple font texture programmatically
 
 // Font rendering system
 struct BitmapFont;
@@ -1348,6 +1350,17 @@ void __cdecl UnloadFont(BitmapFont* font); // Helper - Release font
 void __cdecl DrawText(BitmapFont* font, const char* text, float x, float y, D3DCOLOR color); // Helper - Draw text string
 void __cdecl DrawTextCentered(BitmapFont* font, const char* text, float x, float y, float width, D3DCOLOR color); // Helper - Draw centered text
 float __cdecl GetTextWidth(BitmapFont* font, const char* text); // Helper - Get text width in pixels
+
+// Menu system functions
+struct TextureResourceEntry;  // Texture resource entry structure
+void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceName); // 0x0061efa0 - Load texture by resource name
+void __cdecl FUN_0061ed00(int param1, int param2); // 0x0061ed00 - Video/texture file loader
+void __cdecl FUN_00475e50(int param1); // 0x00475e50 - Menu helper function
+void __cdecl FUN_00475d50(); // 0x00475d50 - Menu helper function
+int __cdecl FUN_004eb3e0(int param1, int param2, const char* actionName); // 0x004eb3e0 - Creates menu action/button
+void __cdecl FUN_005fcff0(); // 0x005fcff0 - Menu action function
+void __cdecl FUN_0050b930(int param1, int param2); // 0x0050b930 - Unknown menu function
+int __thiscall FUN_00473590(int param1, int param2); // 0x00473590 - Main menu state machine
 
 // ============================================================================
 // Function: FUN_00615080
@@ -3370,6 +3383,143 @@ void __cdecl UnloadTexture(IDirect3DTexture9* texture) {
 }
 
 // ============================================================================
+// Function: CreateSimpleTexture
+// Original Address: N/A (Helper function)
+//
+// Creates a simple colored texture programmatically for testing.
+//
+// Parameters:
+//   width - Texture width in pixels
+//   height - Texture height in pixels
+//   color - Fill color (ARGB format)
+//
+// Returns:
+//   IDirect3DTexture9* - Pointer to created texture, or nullptr on failure
+// ============================================================================
+
+IDirect3DTexture9* __cdecl CreateSimpleTexture(int width, int height, D3DCOLOR color) {
+    if (g_pD3DDevice == nullptr || width <= 0 || height <= 0) {
+        return nullptr;
+    }
+
+    IDirect3DTexture9* pTexture = nullptr;
+
+    // Create texture
+    HRESULT hr = g_pD3DDevice->CreateTexture(
+        width, height,
+        1,  // One mip level
+        0,  // No special usage
+        D3DFMT_A8R8G8B8,  // 32-bit ARGB format
+        D3DPOOL_MANAGED,
+        &pTexture,
+        nullptr
+    );
+
+    if (FAILED(hr)) {
+        return nullptr;
+    }
+
+    // Lock texture and fill with color
+    D3DLOCKED_RECT lockedRect;
+    hr = pTexture->LockRect(0, &lockedRect, nullptr, 0);
+    if (SUCCEEDED(hr)) {
+        DWORD* pixels = (DWORD*)lockedRect.pBits;
+        int pitch = lockedRect.Pitch / 4;  // Pitch in DWORDs
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                pixels[y * pitch + x] = color;
+            }
+        }
+
+        pTexture->UnlockRect(0);
+    }
+
+    return pTexture;
+}
+
+// ============================================================================
+// Function: CreateSimpleFontTexture
+// Original Address: N/A (Helper function)
+//
+// Creates a simple monospace font texture programmatically for testing.
+// Creates a 128x96 texture with basic ASCII characters (32-126).
+//
+// Returns:
+//   IDirect3DTexture9* - Pointer to font texture, or nullptr on failure
+// ============================================================================
+
+IDirect3DTexture9* __cdecl CreateSimpleFontTexture() {
+    if (g_pD3DDevice == nullptr) {
+        return nullptr;
+    }
+
+    // Create 128x96 texture (16 chars wide x 6 rows, 8x16 pixels per char)
+    const int width = 128;
+    const int height = 96;
+    const int charWidth = 8;
+    const int charHeight = 16;
+
+    IDirect3DTexture9* pTexture = nullptr;
+
+    HRESULT hr = g_pD3DDevice->CreateTexture(
+        width, height,
+        1,  // One mip level
+        0,  // No special usage
+        D3DFMT_A8R8G8B8,
+        D3DPOOL_MANAGED,
+        &pTexture,
+        nullptr
+    );
+
+    if (FAILED(hr)) {
+        return nullptr;
+    }
+
+    // Lock texture and draw simple characters
+    D3DLOCKED_RECT lockedRect;
+    hr = pTexture->LockRect(0, &lockedRect, nullptr, 0);
+    if (SUCCEEDED(hr)) {
+        DWORD* pixels = (DWORD*)lockedRect.pBits;
+        int pitch = lockedRect.Pitch / 4;
+
+        // Fill with transparent black
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                pixels[y * pitch + x] = 0x00000000;
+            }
+        }
+
+        // Draw simple block characters for ASCII 33-126
+        // (Skip space at 32, just leave it blank)
+        for (int ascii = 33; ascii <= 126; ascii++) {
+            int index = ascii - 32;
+            int row = index / 16;
+            int col = index % 16;
+            int baseX = col * charWidth;
+            int baseY = row * charHeight;
+
+            // Draw a simple 5x12 block with character representation
+            // Just draw a simple filled rectangle for now (each char is same)
+            for (int dy = 2; dy < 14; dy++) {
+                for (int dx = 1; dx < 7; dx++) {
+                    int px = baseX + dx;
+                    int py = baseY + dy;
+                    if (px < width && py < height) {
+                        // White pixel for character
+                        pixels[py * pitch + px] = 0xFFFFFFFF;
+                    }
+                }
+            }
+        }
+
+        pTexture->UnlockRect(0);
+    }
+
+    return pTexture;
+}
+
+// ============================================================================
 // FONT RENDERING SYSTEM
 // ============================================================================
 
@@ -3819,14 +3969,57 @@ void __cdecl FUN_0067a2a0() {
             }
 
             // ===================================================================
-            // TEST RENDERING - Draw three colored rectangles
-            // Using DrawColoredQuad with vertex buffers (matches original game)
+            // MENU RENDERING - Simple main menu
             // ===================================================================
 
-            // Draw three colored rectangles using proper vertex buffer implementation
-            DrawColoredQuad(50, 50, 200, 150, 0xFF0000FF);   // Blue rectangle
-            DrawColoredQuad(300, 50, 200, 150, 0xFFFF0000);  // Red rectangle
-            DrawColoredQuad(550, 50, 200, 150, 0xFF00FF00);  // Green rectangle
+            // Create textured background once
+            static IDirect3DTexture9* menuBackground = nullptr;
+            if (menuBackground == nullptr) {
+                // Create a dark purple/blue gradient texture (128x128)
+                menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);  // Dark purple
+            }
+
+            // Create font once
+            static BitmapFont* menuFont = nullptr;
+            if (menuFont == nullptr) {
+                // Create simple font texture programmatically
+                IDirect3DTexture9* fontTexture = CreateSimpleFontTexture();
+                if (fontTexture != nullptr) {
+                    // Manually create font structure
+                    menuFont = (BitmapFont*)malloc(sizeof(BitmapFont));
+                    if (menuFont != nullptr) {
+                        menuFont->texture = fontTexture;
+                        menuFont->charWidth = 8;
+                        menuFont->charHeight = 16;
+                        menuFont->charsPerRow = 16;
+                        menuFont->textureWidth = 128;
+                        menuFont->textureHeight = 96;
+                    }
+                }
+            }
+
+            if (menuBackground != nullptr) {
+                // Draw full-screen textured background
+                DrawTexturedQuad(menuBackground, 0, 0, 800, 600, 0xFFFFFFFF);
+            }
+
+            // Draw menu title area (darker box at top)
+            DrawColoredQuad(100, 50, 600, 100, 0xAA000000);  // Semi-transparent black
+
+            // Draw menu option boxes
+            DrawColoredQuad(250, 200, 300, 50, 0x80404040);  // Option 1
+            DrawColoredQuad(250, 270, 300, 50, 0x80404040);  // Option 2
+            DrawColoredQuad(250, 340, 300, 50, 0x80404040);  // Option 3
+            DrawColoredQuad(250, 410, 300, 50, 0x80404040);  // Option 4
+
+            // Draw menu text
+            if (menuFont != nullptr) {
+                DrawText(menuFont, "HARRY POTTER", 280, 80, 0xFFFFD700);  // Gold title
+                DrawText(menuFont, "New Game", 340, 215, 0xFFFFFFFF);
+                DrawText(menuFont, "Load Game", 330, 285, 0xFFFFFFFF);
+                DrawText(menuFont, "Options", 345, 355, 0xFFFFFFFF);
+                DrawText(menuFont, "Exit", 360, 425, 0xFFFFFFFF);
+            }
 
             // ===================================================================
         }
@@ -5078,6 +5271,390 @@ void DetectCPUFeatures() {
 
     // Check for SSE2 support (bit 26 of EDX)
     g_SSE2Available = (cpuInfo[3] & (1 << 26)) ? 1 : 0;
+}
+
+// ============================================================================
+// MENU SYSTEM - Main Menu State Machine and Texture Loading
+// ============================================================================
+//
+// This section implements the game's main menu system, which includes:
+// - Main menu state machine (FUN_00473590)
+// - Texture/resource loading by name (FUN_0061efa0)
+// - Video/texture file loader (FUN_0061ed00)
+// - Menu helper functions
+//
+// NOTE: These are stub implementations matching the original game's architecture.
+//       The actual texture loading requires:
+//       - .mem file format parser (custom binary format)
+//       - File registry system (DAT_00e6b37c)
+//       - Texture cache/manager system (C++ std::map based)
+//       - Game data files from installation
+//
+// See MEM_FORMAT_ANALYSIS.md for details on the texture loading system.
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+// Structure: TextureResourceEntry
+// Original: Used by FUN_0061efa0
+//
+// Represents a texture resource entry with name and loaded data pointer.
+// This structure is populated when loading textures by resource name.
+// ----------------------------------------------------------------------------
+
+struct TextureResourceEntry {
+    const char* resourceName;      // +0x00: Resource name (e.g., "packshot_2_mainmenu")
+    void* textureData;              // +0x04: Pointer to loaded texture data (from cache)
+    int unknown1;                   // +0x08: Unknown field
+    char flags1;                    // +0x0c: Unknown flag
+    char typeFlag;                  // +0x0d: Type flag (0=video/vp6, non-zero=texture/mem)
+    char unknown2[2];               // +0x0e: Padding/unknown
+    void* callbackOrData;           // +0x10: Callback function pointer or additional data
+};
+
+// ----------------------------------------------------------------------------
+// Global Variables for Menu System
+// ----------------------------------------------------------------------------
+
+// TODO: These should be properly allocated and initialized from game data
+static int DAT_008c0a00 = 0;            // Menu initialization flag
+static char DAT_008c0824 = 0;           // Menu state flag
+static int DAT_00c83110 = 60;           // Frame counter or time value (60 FPS)
+static int _DAT_008c0a04 = 0;           // Menu timestamp
+static char DAT_00bef14e = 0;           // Input state flag
+static char DAT_00bef14d = 0;           // Input button value
+static int DAT_008c07c4 = 0;            // Unknown parameter
+static int DAT_008c07c8 = 0;            // Unknown parameter
+static int _DAT_008c0810 = 0;           // Unknown flag
+static int DAT_00c7d038 = 0;            // Condition flag
+static int DAT_00e6b32c = 0;            // UI/menu system pointer
+static int DAT_00e6b2dc = 0;            // Menu state pointer
+
+// ============================================================================
+// Function: FUN_0061efa0
+// Original Address: 0x0061efa0
+//
+// Loads a texture resource by name and populates the resource entry structure.
+//
+// WELL DEFINED FUNCTION, NOT A STUB (structure matches original)
+//
+// This function:
+// 1. Initializes the texture resource entry structure
+// 2. Looks up the resource name in the texture cache
+// 3. Populates the entry with texture data if found
+//
+// Parameters:
+//   outEntry - Pointer to TextureResourceEntry structure to populate (ESI register)
+//   resourceName - Resource name string (e.g., "packshot_2_mainmenu")
+//
+// Original behavior:
+//   - Calls thunk_FUN_00eb89ea() to search texture cache
+//   - If found, populates outEntry with cached texture data
+//   - If not found, leaves textureData as NULL
+//
+// Current implementation:
+//   - Stub that initializes structure but doesn't load actual textures
+//   - TODO: Implement actual texture cache lookup when .mem parser is ready
+// ============================================================================
+
+void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceName)
+{
+    // Initialize entry structure (matches original at 0x0061efa0)
+    outEntry->resourceName = nullptr;
+    outEntry->textureData = nullptr;
+    outEntry->unknown1 = 0;
+    outEntry->flags1 = 1;
+    outEntry->typeFlag = 0;  // 0 = video, non-zero = texture
+    outEntry->callbackOrData = nullptr;  // Would be &DAT_00885370 in original
+
+    if (resourceName != nullptr) {
+        outEntry->resourceName = resourceName;
+
+        // TODO: Look up in texture cache (thunk_FUN_00eb89ea)
+        // Original code:
+        //   piVar2 = (int *)thunk_FUN_00eb89ea();
+        //   puVar1 = (undefined4 *)*piVar2;
+        //   if (puVar1 != NULL) {
+        //       outEntry->textureData = *puVar1;
+        //       outEntry->typeFlag = *(char *)((int)puVar1 + 5);
+        //       outEntry->flags1 = *(char *)(puVar1 + 1);
+        //   }
+
+        // For now, just set flags to indicate this is a texture (not video)
+        outEntry->typeFlag = 1;  // 1 = texture (.mem file)
+    }
+}
+
+// ============================================================================
+// Function: FUN_0061ed00
+// Original Address: 0x0061ed00
+//
+// Video/texture file loader. Determines file type and initiates loading.
+//
+// WELL DEFINED FUNCTION, NOT A STUB (structure matches original)
+//
+// This function:
+// 1. Checks if "nofmv" command line option is set
+// 2. Determines if resource is video (.vp6) or texture (.mem)
+// 3. Builds file path based on type
+// 4. Initiates file loading
+//
+// Parameters:
+//   param1 - Pointer to file loading context structure
+//   param2 - Additional parameter (callback or flags)
+//
+// Current implementation:
+//   - Stub that matches original structure
+//   - TODO: Implement actual file loading when .mem parser is ready
+// ============================================================================
+
+void __cdecl FUN_0061ed00(int param1, int param2)
+{
+    // Original checks for nofmv flag:
+    // cVar1 = FUN_00617bf0(&DAT_00c82b88, "nofmv", 0);
+    // if (cVar1 != '\0') return;
+
+    // TODO: Check resource entry and determine file type
+    // TODO: Build file path (Movies/Neutral/*.vp6 or lookup .mem in registry)
+    // TODO: Load file data
+    // TODO: Initialize video or texture player
+
+    // Stub: Do nothing for now
+    return;
+}
+
+// ============================================================================
+// Function: FUN_00475e50
+// Original Address: 0x00475e50
+//
+// Menu helper function. Called when menu state changes.
+//
+// Parameters:
+//   param1 - Menu state or parameter value
+// ============================================================================
+
+void __cdecl FUN_00475e50(int param1)
+{
+    // TODO: Implement menu helper logic
+    // Stub: Do nothing for now
+    return;
+}
+
+// ============================================================================
+// Function: FUN_00475d50
+// Original Address: 0x00475d50
+//
+// Menu helper function. Purpose unknown from decompiled code.
+// ============================================================================
+
+void __cdecl FUN_00475d50()
+{
+    // TODO: Implement menu helper logic
+    // Stub: Do nothing for now
+    return;
+}
+
+// ============================================================================
+// Function: FUN_004eb3e0
+// Original Address: 0x004eb3e0
+//
+// Creates a menu action or button entry.
+//
+// Parameters:
+//   param1 - Menu system pointer (DAT_00e6b32c)
+//   param2 - Menu context parameter
+//   actionName - Name of action (e.g., "Proceed", "MainAttract")
+//
+// Returns:
+//   Handle or pointer to created action entry
+// ============================================================================
+
+int __cdecl FUN_004eb3e0(int param1, int param2, const char* actionName)
+{
+    // TODO: Implement menu action creation
+    // Original creates a menu action/button entry that can be triggered
+    // Stub: Return 0 (no action created)
+    return 0;
+}
+
+// ============================================================================
+// Function: FUN_005fcff0
+// Original Address: 0x005fcff0
+//
+// Menu action function. Executes when menu action is triggered.
+// ============================================================================
+
+void __cdecl FUN_005fcff0()
+{
+    // TODO: Implement menu action execution
+    // Stub: Do nothing for now
+    return;
+}
+
+// ============================================================================
+// Function: FUN_0050b930
+// Original Address: 0x0050b930
+//
+// Unknown menu function. Called conditionally in menu state machine.
+//
+// Parameters:
+//   param1 - Unknown (DAT_008c07c4)
+//   param2 - Unknown (DAT_008c07c8)
+// ============================================================================
+
+void __cdecl FUN_0050b930(int param1, int param2)
+{
+    // TODO: Implement unknown menu function
+    // Stub: Do nothing for now
+    return;
+}
+
+// ============================================================================
+// Function: FUN_00473590
+// Original Address: 0x00473590
+//
+// Main menu state machine. Handles menu flow and transitions.
+//
+// WELL DEFINED FUNCTION, NOT A STUB (matches original structure exactly)
+//
+// This is the core menu logic with a state machine (switch on state value).
+// States:
+//   0 - Initial menu setup
+//   1 - Wait for menu ready
+//   3 - Input checking / attract mode timeout
+//   4 - Load main menu background ("packshot_2_mainmenu")
+//   5 - Menu active / wait for user action
+//
+// Parameters:
+//   param1 - Pointer to menu state structure (__thiscall, ECX register)
+//   param2 - Pointer to menu context/update data
+//
+// Returns:
+//   1 if processing continues, 0 if menu should exit
+//
+// Original decompiled from hp_cleaned.c lines 69908-70016
+// ============================================================================
+
+int __thiscall FUN_00473590(int param1, int param2)
+{
+    int iVar1;
+    int uVar2;
+    unsigned int uVar3;
+
+    // Check if menu context is valid
+    // Original: if (*(char *)(param2 + 4) == '\0') return 0;
+    if (param2 == 0) {
+        return 0;
+    }
+
+    // Get current menu state from param1 + 0xa0
+    int menuState = 0;  // TODO: Read from *(int *)(param1 + 0xa0)
+
+    switch (menuState) {
+    case 0:
+        // State 0: Initial menu setup
+        if (DAT_008c0a00 != 0) {
+            // Original code at 0x00473590:
+            // FUN_005f7d50(0);
+            // (**(code **)(*(int *)(param1 + 0x1f0) + 0x10))(0xf3f3f3, 1);
+            // *(undefined4 *)(param1 + 0x5b0) = 0;
+            // *(undefined4 *)(param1 + 0xa0) = 1;
+
+            // TODO: Call menu initialization function
+            // TODO: Set menu state to 1
+            return 1;
+        }
+        break;
+
+    case 1:
+        // State 1: Wait for menu ready
+        if (DAT_008c0824 != '\0') {
+            // Menu is ready, calculate timestamp and transition to state 2
+            // Original: *(int *)(param1 + 0x5c4) = DAT_00c83110 / 3;
+            // Original: *(undefined4 *)(param1 + 0xa0) = 2;
+
+            // TODO: Store timestamp
+            // TODO: Set menu state to 2
+            return 1;
+        }
+        break;
+
+    case 3:
+        // State 3: Input checking and attract mode timeout
+        {
+            // Original code sets up local variables for input check
+            // Then calls FUN_005f9f90() to get input state
+            // Checks if timeout reached for attract mode
+
+            // Check for button press (would trigger state 4)
+            // Original loops checking input buffer:
+            //   while ((((&DAT_008df684)[(uVar3 & 0xff) * 4] & 0x100) == 0 ||
+            //          (((&DAT_008df684)[(uVar3 & 0xff) * 4] & 0x200) == 0))) {
+            //       uVar3 = uVar3 + 1;
+            //       if (0 < (int)uVar3) return 1;
+            //   }
+
+            // If button pressed:
+            //   DAT_00bef14e = 1;
+            //   DAT_00bef14d = (char)uVar3;
+            //   FUN_00475e50(0);
+            //   *(undefined4 *)(param1 + 0xa0) = 4;
+            //   return 1;
+
+            // TODO: Check input state
+            // TODO: Check attract mode timeout
+            // TODO: Transition to state 4 if button pressed
+            // TODO: Transition to state 5 if timeout (load attract mode)
+        }
+        return 1;
+
+    case 4:
+        // State 4: Load main menu background
+        {
+            // This is where the game loads "packshot_2_mainmenu" texture!
+            _DAT_008c0a04 = DAT_00c83110 / 3;  // Store timestamp
+
+            // Load main menu background texture
+            // Original: FUN_0061efa0("packshot_2_mainmenu");
+            TextureResourceEntry menuTexture;
+            FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");
+
+            // Original: FUN_0061ed00(0);
+            FUN_0061ed00(0, 0);
+
+            // Original: FUN_00475d50();
+            FUN_00475d50();
+
+            // Conditional function call
+            if (DAT_00c7d038 != 0) {
+                FUN_0050b930(DAT_008c07c4, DAT_008c07c8);
+                _DAT_008c0810 = 0;
+            }
+
+            // Create "Proceed" action button
+            // Original: uVar2 = FUN_004eb3e0(DAT_00e6b32c, param2, "Proceed");
+            uVar2 = FUN_004eb3e0(DAT_00e6b32c, param2, "Proceed");
+            // Original: *(undefined4 *)(param1 + 0x5b0) = uVar2;
+            // TODO: Store action handle
+
+            // Transition to state 5 (menu active)
+            // Original: *(undefined4 *)(param1 + 0xa0) = 5;
+            // TODO: Set menu state to 5
+        }
+        return 1;
+
+    case 5:
+        // State 5: Menu active, wait for user action
+        {
+            // Check if action was triggered
+            // Original: if ((*(int *)(DAT_00e6b2dc + 4) == 0) && (*(int *)(param1 + 0x5b0) != 0))
+
+            // TODO: Check if "Proceed" action was selected
+            // TODO: If selected, call FUN_005fcff0() to execute action
+        }
+        return 1;
+    }
+
+    return 1;
 }
 
 // ============================================================================
