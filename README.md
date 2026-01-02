@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 69
+**Decompiled Functions:** 74
 
 ### Implemented Functions
 
@@ -71,23 +71,28 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 52. `DrawColoredQuad` (New) - Draws solid color 2D rectangle for UI elements
 53. `LoadTextureFromFile` (New) - Loads texture from file using D3DX9
 54. `UnloadTexture` (New) - Releases texture and frees resources
-55. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
-56. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
-57. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
-58. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
-59. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
-60. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
-61. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-62. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-63. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+55. `LoadBitmapFont` (New) - Loads bitmap font from texture atlas
+56. `UnloadFont` (New) - Releases font and frees resources
+57. `DrawText` (New) - Draws text string using bitmap font
+58. `DrawTextCentered` (New) - Draws centered text in specified area
+59. `GetTextWidth` (New) - Calculates text width in pixels
+60. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
+61. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
+62. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
+63. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
+64. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
+65. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
+66. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+67. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+68. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-64. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-65. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-66. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-67. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-68. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
-69. (Reserved for future use)
+69. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+70. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+71. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+72. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+73. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+74. (Reserved for future use)
 
 ## Rendering Pipeline Complete! 🎉🎮
 
@@ -127,18 +132,28 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ✅ UIVertex structure with screen-space coordinates (XYZRHW)
 - ✅ Dynamic vertex buffer for UI batching
 
-### Texture Loading System (NEW!)
+### Texture Loading System
 - ✅ LoadTextureFromFile - Load textures from common image formats (BMP, TGA, PNG, JPG, DDS)
 - ✅ UnloadTexture - Release texture resources
 - ✅ Dynamic D3DX9 loading (supports multiple SDK versions)
 - ✅ Automatic format conversion and mipmap generation
+
+### Font Rendering System (NEW!)
+- ✅ LoadBitmapFont - Load bitmap font from texture atlas
+- ✅ UnloadFont - Release font resources
+- ✅ DrawText - Render text strings with custom colors
+- ✅ DrawTextCentered - Render centered text in specified area
+- ✅ GetTextWidth - Calculate text width for layout
+- ✅ BitmapFont structure for font data
+- ✅ Supports 95 printable ASCII characters (32-126)
+- ✅ Newline and tab character handling
 
 ### Frame Presentation
 - ✅ Renders frames with proper pipeline (Clear, BeginScene, EndScene, Present)
 
 **The rendering pipeline is now COMPLETE and can render actual 3D geometry and 2D UI elements!**
 
-Running the executable will show a window with a dark blue cleared screen at ~60 FPS! The project now includes 2D UI rendering capabilities for menus and HUD elements.
+Running the executable will show a window with a dark blue cleared screen at ~60 FPS! The project now includes complete 2D UI rendering with texture loading and font rendering capabilities for menus and HUD elements.
 
 ## Current Implementation Status
 
@@ -154,9 +169,8 @@ WinMain now includes:
 - ✅ Cleanup and shutdown
 
 Next Steps:
-- Create test textures and verify texture loading works
-- Implement font rendering system (for menu text)
-- Implement menu state machine (for menu navigation)
+- Create test font atlas and textures to verify rendering works
+- Implement menu state machine (for menu navigation and button interaction)
 - Implement custom game texture format loaders (.mem, .vp6 files)
 - Implement full buffer locking/filling logic (currently simplified stubs)
 - Implement actual geometry rendering in game subsystems

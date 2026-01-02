@@ -1341,6 +1341,14 @@ void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOL
 IDirect3DTexture9* __cdecl LoadTextureFromFile(const char* filename); // Helper - Load texture from file using D3DX
 void __cdecl UnloadTexture(IDirect3DTexture9* texture); // Helper - Release texture
 
+// Font rendering system
+struct BitmapFont;
+BitmapFont* __cdecl LoadBitmapFont(const char* textureFile, int charWidth, int charHeight, int charsPerRow); // Helper - Load bitmap font
+void __cdecl UnloadFont(BitmapFont* font); // Helper - Release font
+void __cdecl DrawText(BitmapFont* font, const char* text, float x, float y, D3DCOLOR color); // Helper - Draw text string
+void __cdecl DrawTextCentered(BitmapFont* font, const char* text, float x, float y, float width, D3DCOLOR color); // Helper - Draw centered text
+float __cdecl GetTextWidth(BitmapFont* font, const char* text); // Helper - Get text width in pixels
+
 // ============================================================================
 // Function: FUN_00615080
 // Original Address: 0x00615080
@@ -3447,6 +3455,339 @@ void __cdecl UnloadTexture(IDirect3DTexture9* texture) {
     if (texture != nullptr) {
         texture->Release();
     }
+}
+
+// ============================================================================
+// FONT RENDERING SYSTEM
+// ============================================================================
+
+// ============================================================================
+// Structure: BitmapFont
+//
+// Stores bitmap font data for text rendering.
+//
+// A bitmap font consists of a texture atlas containing all character glyphs
+// arranged in a grid. Each character has fixed width and height for simplicity.
+//
+// Character Layout:
+//   The texture atlas is organized in rows and columns:
+//   - charsPerRow: How many characters fit in one row
+//   - Characters are mapped starting from ASCII 32 (space) to 126 (~)
+//   - Character index = (ASCII code - 32)
+//   - Row = index / charsPerRow
+//   - Column = index % charsPerRow
+//
+// Example 16x6 atlas (16 chars per row, 6 rows, 96 chars total):
+//   Row 0: Space ! " # $ % & ' ( ) * + , - . /
+//   Row 1: 0 1 2 3 4 5 6 7 8 9 : ; < = > ?
+//   Row 2: @ A B C D E F G H I J K L M N O
+//   Row 3: P Q R S T U V W X Y Z [ \ ] ^ _
+//   Row 4: ` a b c d e f g h i j k l m n o
+//   Row 5: p q r s t u v w x y z { | } ~
+// ============================================================================
+
+struct BitmapFont {
+    IDirect3DTexture9* texture;  // Font texture atlas
+    int charWidth;                // Width of each character in pixels
+    int charHeight;               // Height of each character in pixels
+    int charsPerRow;              // Number of characters per row in atlas
+    int textureWidth;             // Total texture width (for UV calculation)
+    int textureHeight;            // Total texture height (for UV calculation)
+};
+
+// ============================================================================
+// Function: LoadBitmapFont
+// Original Address: N/A (Helper function)
+//
+// Loads a bitmap font from a texture atlas.
+//
+// This function loads a font texture atlas and sets up character mapping.
+// The texture should contain ASCII characters 32-126 arranged in a grid.
+//
+// Parameters:
+//   textureFile - Path to font texture atlas
+//   charWidth - Width of each character in pixels
+//   charHeight - Height of each character in pixels
+//   charsPerRow - Number of characters per row in the atlas
+//
+// Returns:
+//   BitmapFont* - Pointer to font data, or nullptr on failure
+//
+// Notes:
+//   - Supports 95 printable ASCII characters (32-126)
+//   - Characters must be arranged in ASCII order starting from space (32)
+//   - Call UnloadFont() when done to free resources
+//
+// Example:
+//   // Load 8x16 font with 16 chars per row
+//   BitmapFont* font = LoadBitmapFont("font.png", 8, 16, 16);
+//   DrawText(font, "Hello World", 100, 100, 0xFFFFFFFF);
+//   UnloadFont(font);
+// ============================================================================
+
+BitmapFont* __cdecl LoadBitmapFont(const char* textureFile, int charWidth, int charHeight, int charsPerRow) {
+    if (textureFile == nullptr || charWidth <= 0 || charHeight <= 0 || charsPerRow <= 0) {
+        return nullptr;
+    }
+
+    // Load font texture
+    IDirect3DTexture9* fontTexture = LoadTextureFromFile(textureFile);
+    if (fontTexture == nullptr) {
+        return nullptr;
+    }
+
+    // Get texture dimensions
+    D3DSURFACE_DESC desc;
+    fontTexture->GetLevelDesc(0, &desc);
+
+    // Allocate font structure
+    BitmapFont* font = (BitmapFont*)malloc(sizeof(BitmapFont));
+    if (font == nullptr) {
+        UnloadTexture(fontTexture);
+        return nullptr;
+    }
+
+    // Initialize font data
+    font->texture = fontTexture;
+    font->charWidth = charWidth;
+    font->charHeight = charHeight;
+    font->charsPerRow = charsPerRow;
+    font->textureWidth = desc.Width;
+    font->textureHeight = desc.Height;
+
+    return font;
+}
+
+// ============================================================================
+// Function: UnloadFont
+// Original Address: N/A (Helper function)
+//
+// Releases a bitmap font and frees its resources.
+//
+// Parameters:
+//   font - Font to release
+//
+// Returns:
+//   void
+// ============================================================================
+
+void __cdecl UnloadFont(BitmapFont* font) {
+    if (font != nullptr) {
+        if (font->texture != nullptr) {
+            UnloadTexture(font->texture);
+        }
+        free(font);
+    }
+}
+
+// ============================================================================
+// Function: DrawText
+// Original Address: N/A (Helper function)
+//
+// Draws a text string using a bitmap font.
+//
+// This function renders text by drawing a textured quad for each character.
+// Characters are positioned left-to-right with proper spacing.
+//
+// Parameters:
+//   font - Bitmap font to use
+//   text - Null-terminated string to draw
+//   x - X coordinate of text origin (left edge)
+//   y - Y coordinate of text origin (top edge)
+//   color - Text color (ARGB format)
+//
+// Returns:
+//   void
+//
+// Notes:
+//   - Only printable ASCII characters (32-126) are supported
+//   - Unsupported characters are skipped
+//   - Newlines ('\n') move cursor to next line
+//   - Tab ('\t') advances cursor by 4 character widths
+//
+// Example:
+//   DrawText(font, "Score: 1000", 10, 10, 0xFFFFFFFF);  // White text
+//   DrawText(font, "Game Over", 200, 300, 0xFFFF0000);  // Red text
+// ============================================================================
+
+void __cdecl DrawText(BitmapFont* font, const char* text, float x, float y, D3DCOLOR color) {
+    if (font == nullptr || text == nullptr) {
+        return;
+    }
+
+    float cursorX = x;
+    float cursorY = y;
+
+    for (int i = 0; text[i] != '\0'; i++) {
+        char ch = text[i];
+
+        // Handle special characters
+        if (ch == '\n') {
+            // Newline: move to next line
+            cursorX = x;
+            cursorY += font->charHeight;
+            continue;
+        }
+        else if (ch == '\t') {
+            // Tab: advance by 4 character widths
+            cursorX += font->charWidth * 4;
+            continue;
+        }
+        else if (ch < 32 || ch > 126) {
+            // Unsupported character, skip
+            continue;
+        }
+
+        // Calculate character index (ASCII 32 = index 0)
+        int charIndex = ch - 32;
+
+        // Calculate character position in atlas
+        int row = charIndex / font->charsPerRow;
+        int col = charIndex % font->charsPerRow;
+
+        // Calculate UV coordinates
+        float u1 = (float)(col * font->charWidth) / (float)font->textureWidth;
+        float v1 = (float)(row * font->charHeight) / (float)font->textureHeight;
+        float u2 = (float)((col + 1) * font->charWidth) / (float)font->textureWidth;
+        float v2 = (float)((row + 1) * font->charHeight) / (float)font->textureHeight;
+
+        // Draw character quad with custom UV coordinates
+        if (g_pD3DDevice == nullptr) return;
+
+        // Setup vertices with -0.5 pixel offset
+        UIVertex vertices[4];
+        float x1 = cursorX - 0.5f;
+        float y1 = cursorY - 0.5f;
+        float x2 = cursorX + font->charWidth - 0.5f;
+        float y2 = cursorY + font->charHeight - 0.5f;
+
+        vertices[0] = { x1, y1, 0.0f, 1.0f, color, u1, v1 };  // Top-left
+        vertices[1] = { x2, y1, 0.0f, 1.0f, color, u2, v1 };  // Top-right
+        vertices[2] = { x1, y2, 0.0f, 1.0f, color, u1, v2 };  // Bottom-left
+        vertices[3] = { x2, y2, 0.0f, 1.0f, color, u2, v2 };  // Bottom-right
+
+        // Create vertex buffer if needed (reuse from DrawTexturedQuad)
+        if (g_UIVertexBuffer == nullptr) {
+            typedef HRESULT (WINAPI *CreateVertexBufferFunc)(IDirect3DDevice9*, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9**, HANDLE*);
+            CreateVertexBufferFunc CreateVB = (CreateVertexBufferFunc)(*(void***)g_pD3DDevice)[23];
+            CreateVB(g_pD3DDevice, g_UIVertexBufferSize * sizeof(UIVertex), 0x200, UI_FVF, (D3DPOOL)2, &g_UIVertexBuffer, nullptr);
+        }
+
+        if (g_UIVertexBuffer != nullptr) {
+            // Lock and fill vertex buffer
+            typedef HRESULT (WINAPI *LockFunc)(IDirect3DVertexBuffer9*, UINT, UINT, void**, DWORD);
+            typedef HRESULT (WINAPI *UnlockFunc)(IDirect3DVertexBuffer9*);
+
+            void* pVertexData;
+            LockFunc Lock = (LockFunc)(*(void***)g_UIVertexBuffer)[11];
+            Lock(g_UIVertexBuffer, 0, 4 * sizeof(UIVertex), &pVertexData, 0x2000);
+
+            if (pVertexData) {
+                memcpy(pVertexData, vertices, sizeof(vertices));
+                UnlockFunc Unlock = (UnlockFunc)(*(void***)g_UIVertexBuffer)[12];
+                Unlock(g_UIVertexBuffer);
+
+                // Setup 2D render state
+                SetupUI2DRenderState();
+
+                // Set texture
+                FUN_0067ed70((DWORD)font->texture, 0);
+
+                // Bind vertex buffer
+                typedef HRESULT (WINAPI *SetStreamSourceFunc)(IDirect3DDevice9*, UINT, IDirect3DVertexBuffer9*, UINT, UINT);
+                SetStreamSourceFunc SetStreamSource = (SetStreamSourceFunc)(*(void***)g_pD3DDevice)[100];
+                SetStreamSource(g_pD3DDevice, 0, g_UIVertexBuffer, 0, sizeof(UIVertex));
+
+                // Draw character
+                DrawPrimitiveWrapper(5, 0, 2);
+            }
+        }
+
+        // Advance cursor
+        cursorX += font->charWidth;
+    }
+}
+
+// ============================================================================
+// Function: GetTextWidth
+// Original Address: N/A (Helper function)
+//
+// Calculates the width of a text string in pixels.
+//
+// Parameters:
+//   font - Bitmap font to use
+//   text - Null-terminated string
+//
+// Returns:
+//   float - Width of text in pixels
+//
+// Notes:
+//   - Does not account for newlines
+//   - Tabs count as 4 character widths
+//
+// Example:
+//   float width = GetTextWidth(font, "Hello");
+//   DrawText(font, "Hello", (800 - width) / 2, 100, 0xFFFFFFFF);  // Centered
+// ============================================================================
+
+float __cdecl GetTextWidth(BitmapFont* font, const char* text) {
+    if (font == nullptr || text == nullptr) {
+        return 0.0f;
+    }
+
+    float width = 0.0f;
+
+    for (int i = 0; text[i] != '\0'; i++) {
+        char ch = text[i];
+
+        if (ch == '\n') {
+            // Newline doesn't add to width
+            continue;
+        }
+        else if (ch == '\t') {
+            // Tab = 4 character widths
+            width += font->charWidth * 4;
+        }
+        else if (ch >= 32 && ch <= 126) {
+            // Normal character
+            width += font->charWidth;
+        }
+    }
+
+    return width;
+}
+
+// ============================================================================
+// Function: DrawTextCentered
+// Original Address: N/A (Helper function)
+//
+// Draws text centered within a specified width.
+//
+// Parameters:
+//   font - Bitmap font to use
+//   text - Null-terminated string to draw
+//   x - X coordinate of left edge of centering area
+//   y - Y coordinate of text origin (top edge)
+//   width - Width of centering area
+//   color - Text color (ARGB format)
+//
+// Returns:
+//   void
+//
+// Example:
+//   // Draw "NEW GAME" centered in a 300-pixel wide button at x=250
+//   DrawTextCentered(font, "NEW GAME", 250, 215, 300, 0xFFFFFFFF);
+// ============================================================================
+
+void __cdecl DrawTextCentered(BitmapFont* font, const char* text, float x, float y, float width, D3DCOLOR color) {
+    if (font == nullptr || text == nullptr) {
+        return;
+    }
+
+    float textWidth = GetTextWidth(font, text);
+    float centeredX = x + (width - textWidth) / 2.0f;
+
+    DrawText(font, text, centeredX, y, color);
 }
 
 // ============================================================================
