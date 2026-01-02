@@ -167,11 +167,13 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ### Language Selection Menu (NEW!)
 - ✅ FUN_0061e290 - Language initialization function
-- ✅ RenderLanguageSelectionMenu - Renders 7 language options
+- ✅ RenderLanguageSelectionMenu - Professional UI with decorative borders
 - ✅ UpdateLanguageSelectionMenu - Keyboard input handling (UP/DOWN/W/S, ENTER/SPACE)
 - ✅ 7 supported languages: English, Français, Deutsch, Italiano, Español, Polski, Russian
-- ✅ Interactive selection with visual highlighting
-- ✅ Language codes: EN-US, FR-FR, DE-DE, IT-IT, ES-ES, PL-PL, RU-RU
+- ✅ Interactive selection with visual highlighting and gold accent borders
+- ✅ Language codes displayed: EN-US, FR-FR, DE-DE, IT-IT, ES-ES, PL-PL, RU-RU
+- ✅ Complete UI design: Game title, decorative frame, section headers, instructions panel
+- ✅ Visual hierarchy with multi-layered styling (borders, backgrounds, text colors)
 - ✅ Smooth transitions between language and main menu
 - ✅ Input debouncing for responsive controls
 - ⏭️ Save language selection to registry (next: persistent language setting)

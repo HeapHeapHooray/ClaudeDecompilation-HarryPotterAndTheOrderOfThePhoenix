@@ -6017,31 +6017,56 @@ void __cdecl RenderLanguageSelectionMenu(BitmapFont* font)
         return;
     }
 
-    // Draw title
-    DrawText(font, "SELECT LANGUAGE", 250, 100, 0xFFFFD700);  // Gold title
+    // Draw decorative frame/border around language menu
+    DrawColoredQuad(150, 60, 500, 3, 0xFFFFD700);   // Top border (gold)
+    DrawColoredQuad(150, 60, 3, 490, 0xFFFFD700);   // Left border
+    DrawColoredQuad(647, 60, 3, 490, 0xFFFFD700);   // Right border
+    DrawColoredQuad(150, 547, 500, 3, 0xFFFFD700);  // Bottom border
+
+    // Draw title area background
+    DrawColoredQuad(150, 60, 500, 80, 0xAA1a0d2e);  // Dark purple title area
+
+    // Draw game title
+    DrawText(font, "HARRY POTTER", 260, 75, 0xFFFFD700);  // Gold title
+    DrawText(font, "and the Order of the Phoenix", 180, 100, 0xFFD0D0D0);  // Light gray subtitle
+
+    // Draw "SELECT LANGUAGE" header
+    DrawColoredQuad(200, 160, 400, 35, 0xCC2a1d4e);  // Section header background
+    DrawText(font, "SELECT YOUR LANGUAGE", 240, 168, 0xFFFFFFFF);  // White text
 
     // Draw language options (vertical list, centered)
-    int startY = 200;
-    int lineHeight = 50;
+    int startY = 215;
+    int lineHeight = 48;
 
     for (int i = 0; i < 7; i++) {
         int y = startY + (i * lineHeight);
 
         // Draw selection box for current language
         if (i == g_LanguageSelection) {
-            // Highlighted - yellow/gold background
-            DrawColoredQuad(200, y - 5, 400, 40, 0xFFFFD700);
-            DrawText(font, g_LanguageNames[i], 220, y, 0xFF000000);  // Black text on gold
+            // Highlighted - yellow/gold background with subtle border
+            DrawColoredQuad(198, y - 7, 404, 44, 0xFFFFD700);  // Outer glow
+            DrawColoredQuad(200, y - 5, 400, 40, 0xFFFFC800);  // Bright gold
+
+            // Draw language name and code
+            DrawText(font, g_LanguageNames[i], 220, y, 0xFF000000);  // Black text
+            DrawText(font, g_SupportedLanguages[i], 480, y, 0xFF404040);  // Dark gray code
         } else {
-            // Normal - semi-transparent gray background
-            DrawColoredQuad(200, y - 5, 400, 40, 0x80404040);
-            DrawText(font, g_LanguageNames[i], 220, y, 0xFFFFFFFF);  // White text
+            // Normal - semi-transparent dark background
+            DrawColoredQuad(200, y - 5, 400, 40, 0xA0252525);  // Dark gray
+
+            // Draw language name and code
+            DrawText(font, g_LanguageNames[i], 220, y, 0xFFE0E0E0);  // Light gray text
+            DrawText(font, g_SupportedLanguages[i], 480, y, 0xFF808080);  // Gray code
         }
     }
 
-    // Draw instructions
-    DrawText(font, "Use UP/DOWN arrows or W/S to select", 150, 550, 0xFFAAAAAA);
-    DrawText(font, "Press ENTER or SPACE to confirm", 180, 580, 0xFFAAAAAA);
+    // Draw instructions panel at bottom
+    DrawColoredQuad(150, 550, 500, 50, 0xCC1a0d2e);  // Instructions background
+    DrawText(font, "UP/DOWN or W/S: Navigate", 180, 558, 0xFFD0D0D0);
+    DrawText(font, "ENTER or SPACE: Confirm", 185, 578, 0xFFD0D0D0);
+
+    // Draw copyright/version info
+    DrawText(font, "EA Games 2007", 20, 580, 0xFF606060);  // Bottom left
 }
 
 // ============================================================================
