@@ -1315,6 +1315,8 @@ HRESULT __cdecl FUN_0067ee00(DWORD vertexShader); // 0x0067ee00 - Sets vertex sh
 void __cdecl FUN_00684e10(); // 0x00684e10 - Resets buffer state variables
 HRESULT __cdecl FUN_0067eca0(DWORD stateType, DWORD value); // 0x0067eca0 - Sets render state with caching
 HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value); // 0x0067ec40 - Sets sampler state with caching
+HRESULT __cdecl DrawPrimitiveWrapper(DWORD primitiveType, DWORD startVertex, DWORD primitiveCount); // Helper - Draws non-indexed primitives
+HRESULT __cdecl DrawIndexedPrimitiveWrapper(DWORD primitiveType, INT baseVertexIndex, DWORD minVertexIndex, DWORD numVertices, DWORD startIndex, DWORD primitiveCount); // Helper - Draws indexed primitives
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2835,6 +2837,162 @@ HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value) {
     }
 
     return result;
+}
+
+// ============================================================================
+// Function: DrawPrimitiveWrapper
+// Original Address: Inline calls at various locations
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Draws non-indexed primitives using the currently bound vertex buffer.
+//
+// This is a wrapper for IDirect3DDevice9::DrawPrimitive() that handles the
+// vtable dispatch. The game calls this inline at multiple locations rather
+// than using a dedicated wrapper function.
+//
+// Parameters:
+//   primitiveType - D3DPRIMITIVETYPE enum value (triangles, strips, fans, etc.)
+//   startVertex - Index of first vertex to draw
+//   primitiveCount - Number of primitives to draw
+//
+// Primitive Types:
+//   D3DPT_POINTLIST (1) - List of points
+//   D3DPT_LINELIST (2) - List of lines (2 vertices per primitive)
+//   D3DPT_LINESTRIP (3) - Connected line strip
+//   D3DPT_TRIANGLELIST (4) - List of triangles (3 vertices per primitive)
+//   D3DPT_TRIANGLESTRIP (5) - Triangle strip (1 new vertex per triangle after first)
+//   D3DPT_TRIANGLEFAN (6) - Triangle fan (shares first vertex)
+//
+// Vertex Count Calculation:
+//   TRIANGLELIST: vertices = primitiveCount * 3
+//   TRIANGLESTRIP: vertices = primitiveCount + 2
+//   TRIANGLEFAN: vertices = primitiveCount + 2
+//   LINELIST: vertices = primitiveCount * 2
+//   LINESTRIP: vertices = primitiveCount + 1
+//   POINTLIST: vertices = primitiveCount
+//
+// Returns:
+//   HRESULT from DrawPrimitive call
+//
+// D3D API:
+//   IDirect3DDevice9::DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount)
+//   vtable offset +0x144 (324 decimal, method 81)
+//
+// Prerequisites:
+//   - Valid D3D device
+//   - Vertex buffer bound via SetStreamSource
+//   - FVF or vertex declaration set
+//   - Render states configured
+// ============================================================================
+
+HRESULT __cdecl DrawPrimitiveWrapper(DWORD primitiveType, DWORD startVertex, DWORD primitiveCount) {
+    // Inline calls found at:
+    // - 0x0067b610 + offset (line 404592-404594 in Ghidra)
+    // - 0x0067b610 + offset (line 405477 in Ghidra)
+
+    if (g_pD3DDevice == nullptr) {
+        return E_FAIL;
+    }
+
+    // Draw primitives via vtable
+    // IDirect3DDevice9::DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount)
+    // vtable offset +0x144 (method 81)
+    typedef HRESULT (__stdcall *DrawPrimitiveFunc)(
+        IDirect3DDevice9* device,
+        DWORD PrimitiveType,
+        DWORD StartVertex,
+        DWORD PrimitiveCount
+    );
+
+    DrawPrimitiveFunc DrawPrimitive = (DrawPrimitiveFunc)(*(void***)g_pD3DDevice)[81];
+    return DrawPrimitive(g_pD3DDevice, primitiveType, startVertex, primitiveCount);
+}
+
+// ============================================================================
+// Function: DrawIndexedPrimitiveWrapper
+// Original Address: Inline calls at various locations
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Draws indexed primitives using the currently bound vertex and index buffers.
+//
+// This is a wrapper for IDirect3DDevice9::DrawIndexedPrimitive() that handles
+// the vtable dispatch. The game calls this inline at multiple locations rather
+// than using a dedicated wrapper function.
+//
+// Indexed rendering allows vertices to be reused, reducing memory and bandwidth.
+// For example, a quad (2 triangles) needs only 4 vertices instead of 6.
+//
+// Parameters:
+//   primitiveType - D3DPRIMITIVETYPE enum value (triangles, strips, fans, etc.)
+//   baseVertexIndex - Offset to add to each index before accessing vertices
+//   minVertexIndex - Minimum vertex index (for driver optimization)
+//   numVertices - Number of vertices used (maxIndex - minIndex + 1)
+//   startIndex - Index in index buffer to start reading from
+//   primitiveCount - Number of primitives to draw
+//
+// Primitive Types: (same as DrawPrimitive)
+//   D3DPT_TRIANGLELIST (4) - Most common for indexed geometry
+//   D3DPT_TRIANGLESTRIP (5) - Efficient for terrain, etc.
+//   D3DPT_TRIANGLEFAN (6) - Less common
+//
+// Index Count Calculation:
+//   TRIANGLELIST: indices = primitiveCount * 3
+//   TRIANGLESTRIP: indices = primitiveCount + 2
+//   TRIANGLEFAN: indices = primitiveCount + 2
+//
+// Example:
+//   To draw 2 triangles (a quad) using 4 vertices:
+//   - Vertices: [v0, v1, v2, v3] at indices 0-3
+//   - Indices: [0, 1, 2, 2, 1, 3] forming triangles (0,1,2) and (2,1,3)
+//   - Call: DrawIndexedPrimitiveWrapper(D3DPT_TRIANGLELIST, 0, 0, 4, 0, 2)
+//
+// Returns:
+//   HRESULT from DrawIndexedPrimitive call
+//
+// D3D API:
+//   IDirect3DDevice9::DrawIndexedPrimitive(D3DPRIMITIVETYPE Type, INT BaseVertexIndex,
+//                                           UINT MinVertexIndex, UINT NumVertices,
+//                                           UINT StartIndex, UINT PrimitiveCount)
+//   vtable offset +0x148 (328 decimal, method 82)
+//
+// Prerequisites:
+//   - Valid D3D device
+//   - Vertex buffer bound via SetStreamSource
+//   - Index buffer bound via SetIndices
+//   - FVF or vertex declaration set
+//   - Render states configured
+// ============================================================================
+
+HRESULT __cdecl DrawIndexedPrimitiveWrapper(DWORD primitiveType, INT baseVertexIndex,
+                                             DWORD minVertexIndex, DWORD numVertices,
+                                             DWORD startIndex, DWORD primitiveCount) {
+    // Inline calls found at:
+    // - 0x0067b610 + offset (line 404597-404600 in Ghidra)
+
+    if (g_pD3DDevice == nullptr) {
+        return E_FAIL;
+    }
+
+    // Draw indexed primitives via vtable
+    // IDirect3DDevice9::DrawIndexedPrimitive(D3DPRIMITIVETYPE Type, INT BaseVertexIndex,
+    //                                         UINT MinVertexIndex, UINT NumVertices,
+    //                                         UINT StartIndex, UINT PrimitiveCount)
+    // vtable offset +0x148 (method 82)
+    typedef HRESULT (__stdcall *DrawIndexedPrimitiveFunc)(
+        IDirect3DDevice9* device,
+        DWORD Type,
+        INT BaseVertexIndex,
+        DWORD MinIndex,
+        DWORD NumVertices,
+        DWORD StartIndex,
+        DWORD PrimCount
+    );
+
+    DrawIndexedPrimitiveFunc DrawIndexedPrimitive = (DrawIndexedPrimitiveFunc)(*(void***)g_pD3DDevice)[82];
+    return DrawIndexedPrimitive(g_pD3DDevice, primitiveType, baseVertexIndex,
+                                 minVertexIndex, numVertices, startIndex, primitiveCount);
 }
 
 // ============================================================================
