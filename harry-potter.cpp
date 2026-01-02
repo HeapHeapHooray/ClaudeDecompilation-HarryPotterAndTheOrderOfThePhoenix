@@ -2572,16 +2572,8 @@ HRESULT __cdecl FUN_0067ee50(DWORD fvf) {
             return E_FAIL;
         }
 
-        // Set FVF via vtable
-        // IDirect3DDevice9::SetFVF(DWORD FVF)
-        // vtable offset +0x15c (method 87)
-        typedef HRESULT (__stdcall *SetFVFFunc)(
-            IDirect3DDevice9* device,
-            DWORD FVF
-        );
-
-        SetFVFFunc SetFVF = (SetFVFFunc)(*(void***)g_pD3DDevice)[87];
-        result = SetFVF(g_pD3DDevice, fvf);
+        // Set FVF using direct API call (safer than vtable lookup)
+        result = g_pD3DDevice->SetFVF(fvf);
 
         // Update cached value
         g_CurrentFVF = fvf;
@@ -2636,17 +2628,8 @@ HRESULT __cdecl FUN_0067ed70(DWORD texture, BYTE lookupFlag) {
             FUN_00684e10();  // Reset some state
         }
 
-        // Set texture via vtable
-        // IDirect3DDevice9::SetTexture(DWORD Stage, IDirect3DBaseTexture9* pTexture)
-        // vtable offset +0x170 (method 92)
-        typedef HRESULT (__stdcall *SetTextureFunc)(
-            IDirect3DDevice9* device,
-            DWORD Stage,
-            IDirect3DBaseTexture9* pTexture
-        );
-
-        SetTextureFunc SetTexture = (SetTextureFunc)(*(void***)g_pD3DDevice)[92];
-        result = SetTexture(g_pD3DDevice, 0, (IDirect3DBaseTexture9*)textureToSet);
+        // Set texture using direct API call (safer than vtable lookup)
+        result = g_pD3DDevice->SetTexture(0, (IDirect3DBaseTexture9*)textureToSet);
 
         // Update cached value
         g_CurrentTexture = textureToSet;
@@ -2688,16 +2671,8 @@ HRESULT __cdecl FUN_0067ee00(DWORD vertexShader) {
             return E_FAIL;
         }
 
-        // Set vertex shader via vtable
-        // IDirect3DDevice9::SetVertexShader(IDirect3DVertexShader9* pShader)
-        // vtable offset +0x1ac (method 107)
-        typedef HRESULT (__stdcall *SetVertexShaderFunc)(
-            IDirect3DDevice9* device,
-            IDirect3DVertexShader9* pShader
-        );
-
-        SetVertexShaderFunc SetVertexShader = (SetVertexShaderFunc)(*(void***)g_pD3DDevice)[107];
-        result = SetVertexShader(g_pD3DDevice, (IDirect3DVertexShader9*)vertexShader);
+        // Set vertex shader using direct API call (safer than vtable lookup)
+        result = g_pD3DDevice->SetVertexShader((IDirect3DVertexShader9*)vertexShader);
 
         // Update cached value
         g_CurrentVertexShader = vertexShader;
@@ -2778,17 +2753,8 @@ HRESULT __cdecl FUN_0067eca0(DWORD stateType, DWORD value) {
             return E_FAIL;
         }
 
-        // Set render state via vtable
-        // IDirect3DDevice9::SetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
-        // vtable offset +0x104 (method 65)
-        typedef HRESULT (__stdcall *SetRenderStateFunc)(
-            IDirect3DDevice9* device,
-            DWORD State,
-            DWORD Value
-        );
-
-        SetRenderStateFunc SetRenderState = (SetRenderStateFunc)(*(void***)g_pD3DDevice)[65];
-        result = SetRenderState(g_pD3DDevice, stateType, value);
+        // Set render state using direct API call (safer than vtable lookup)
+        result = g_pD3DDevice->SetRenderState((D3DRENDERSTATETYPE)stateType, value);
 
         // Update cached value
         g_RenderStateCache[stateType] = value;
@@ -2850,18 +2816,8 @@ HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value) {
             return E_FAIL;
         }
 
-        // Set sampler state via vtable
-        // IDirect3DDevice9::SetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value)
-        // vtable offset +0x10c (method 67)
-        typedef HRESULT (__stdcall *SetSamplerStateFunc)(
-            IDirect3DDevice9* device,
-            DWORD Sampler,
-            DWORD Type,
-            DWORD Value
-        );
-
-        SetSamplerStateFunc SetSamplerState = (SetSamplerStateFunc)(*(void***)g_pD3DDevice)[67];
-        result = SetSamplerState(g_pD3DDevice, sampler, stateType, value);
+        // Set sampler state using direct API call (safer than vtable lookup)
+        result = g_pD3DDevice->SetSamplerState(sampler, (D3DSAMPLERSTATETYPE)stateType, value);
 
         // Update cached value
         g_SamplerStateCache[cacheIndex] = value;
@@ -2926,18 +2882,8 @@ HRESULT __cdecl DrawPrimitiveWrapper(DWORD primitiveType, DWORD startVertex, DWO
         return E_FAIL;
     }
 
-    // Draw primitives via vtable
-    // IDirect3DDevice9::DrawPrimitive(D3DPRIMITIVETYPE PrimitiveType, UINT StartVertex, UINT PrimitiveCount)
-    // vtable offset +0x144 (method 81)
-    typedef HRESULT (__stdcall *DrawPrimitiveFunc)(
-        IDirect3DDevice9* device,
-        DWORD PrimitiveType,
-        DWORD StartVertex,
-        DWORD PrimitiveCount
-    );
-
-    DrawPrimitiveFunc DrawPrimitive = (DrawPrimitiveFunc)(*(void***)g_pD3DDevice)[81];
-    return DrawPrimitive(g_pD3DDevice, primitiveType, startVertex, primitiveCount);
+    // Draw primitives using direct API call (safer than vtable lookup)
+    return g_pD3DDevice->DrawPrimitive((D3DPRIMITIVETYPE)primitiveType, startVertex, primitiveCount);
 }
 
 // ============================================================================
@@ -3212,13 +3158,14 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
     // Create a temporary vertex buffer if we don't have one
     // In a real implementation, we'd want to batch multiple quads
     if (g_UIVertexBuffer == nullptr) {
-        // D3DUSAGE_DYNAMIC = 0x200, D3DUSAGE_WRITEONLY = 0x008
-        // D3DPOOL_DEFAULT = 0
+        // Use D3DPOOL_MANAGED (1) to match original game's buffer allocation
+        // Original game uses g_BufferState5 (1 or 2) for dynamic buffers
+        // D3DPOOL_MANAGED = 1 allows Lock/Unlock and is driver-managed
         HRESULT hr = g_pD3DDevice->CreateVertexBuffer(
             g_UIVertexBufferSize * sizeof(UIVertex),
-            D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
+            D3DUSAGE_WRITEONLY,  // No DYNAMIC flag needed for MANAGED pool
             UI_FVF,
-            D3DPOOL_DEFAULT,
+            D3DPOOL_MANAGED,  // Original game uses MANAGED pool
             &g_UIVertexBuffer,
             nullptr
         );
@@ -3873,53 +3820,13 @@ void __cdecl FUN_0067a2a0() {
 
             // ===================================================================
             // TEST RENDERING - Draw three colored rectangles
-            // Using DrawPrimitiveUP for simplicity (no vertex buffers needed)
+            // Using DrawColoredQuad with vertex buffers (matches original game)
             // ===================================================================
 
-            UIVertex testVerts[4];
-
-            // Set up render state for 2D
-            g_pD3DDevice->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-            g_pD3DDevice->SetTexture(0, nullptr);
-
-            // Blue rectangle (left)
-            testVerts[0].x = 50.0f; testVerts[0].y = 50.0f; testVerts[0].z = 0.0f; testVerts[0].rhw = 1.0f;
-            testVerts[0].color = 0xFF0000FF; testVerts[0].u = 0.0f; testVerts[0].v = 0.0f;
-
-            testVerts[1].x = 250.0f; testVerts[1].y = 50.0f; testVerts[1].z = 0.0f; testVerts[1].rhw = 1.0f;
-            testVerts[1].color = 0xFF0000FF; testVerts[1].u = 1.0f; testVerts[1].v = 0.0f;
-
-            testVerts[2].x = 50.0f; testVerts[2].y = 200.0f; testVerts[2].z = 0.0f; testVerts[2].rhw = 1.0f;
-            testVerts[2].color = 0xFF0000FF; testVerts[2].u = 0.0f; testVerts[2].v = 1.0f;
-
-            testVerts[3].x = 250.0f; testVerts[3].y = 200.0f; testVerts[3].z = 0.0f; testVerts[3].rhw = 1.0f;
-            testVerts[3].color = 0xFF0000FF; testVerts[3].u = 1.0f; testVerts[3].v = 1.0f;
-
-            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
-
-            // Red rectangle (middle)
-            testVerts[0].x = 300.0f; testVerts[0].y = 50.0f;
-            testVerts[0].color = 0xFFFF0000;
-            testVerts[1].x = 500.0f; testVerts[1].y = 50.0f;
-            testVerts[1].color = 0xFFFF0000;
-            testVerts[2].x = 300.0f; testVerts[2].y = 200.0f;
-            testVerts[2].color = 0xFFFF0000;
-            testVerts[3].x = 500.0f; testVerts[3].y = 200.0f;
-            testVerts[3].color = 0xFFFF0000;
-
-            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
-
-            // Green rectangle (right)
-            testVerts[0].x = 550.0f; testVerts[0].y = 50.0f;
-            testVerts[0].color = 0xFF00FF00;
-            testVerts[1].x = 750.0f; testVerts[1].y = 50.0f;
-            testVerts[1].color = 0xFF00FF00;
-            testVerts[2].x = 550.0f; testVerts[2].y = 200.0f;
-            testVerts[2].color = 0xFF00FF00;
-            testVerts[3].x = 750.0f; testVerts[3].y = 200.0f;
-            testVerts[3].color = 0xFF00FF00;
-
-            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
+            // Draw three colored rectangles using proper vertex buffer implementation
+            DrawColoredQuad(50, 50, 200, 150, 0xFF0000FF);   // Blue rectangle
+            DrawColoredQuad(300, 50, 200, 150, 0xFFFF0000);  // Red rectangle
+            DrawColoredQuad(550, 50, 200, 150, 0xFF00FF00);  // Green rectangle
 
             // ===================================================================
         }
