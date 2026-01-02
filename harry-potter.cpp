@@ -3212,28 +3212,16 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
     // Create a temporary vertex buffer if we don't have one
     // In a real implementation, we'd want to batch multiple quads
     if (g_UIVertexBuffer == nullptr) {
-        typedef HRESULT (__stdcall *CreateVertexBufferFunc)(
-            IDirect3DDevice9* device,
-            UINT Length,
-            DWORD Usage,
-            DWORD FVF,
-            DWORD Pool,
-            IDirect3DVertexBuffer9** ppVertexBuffer,
-            HANDLE* pSharedHandle
-        );
-
-        CreateVertexBufferFunc CreateVertexBuffer =
-            (CreateVertexBufferFunc)(*(void***)g_pD3DDevice)[26];
-
         // D3DUSAGE_DYNAMIC = 0x200, D3DUSAGE_WRITEONLY = 0x008
         // D3DPOOL_DEFAULT = 0
-        HRESULT hr = CreateVertexBuffer(g_pD3DDevice,
-                                        g_UIVertexBufferSize * sizeof(UIVertex),
-                                        0x200 | 0x008,  // DYNAMIC | WRITEONLY
-                                        UI_FVF,
-                                        0,              // D3DPOOL_DEFAULT
-                                        &g_UIVertexBuffer,
-                                        nullptr);
+        HRESULT hr = g_pD3DDevice->CreateVertexBuffer(
+            g_UIVertexBufferSize * sizeof(UIVertex),
+            D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
+            UI_FVF,
+            D3DPOOL_DEFAULT,
+            &g_UIVertexBuffer,
+            nullptr
+        );
         if (FAILED(hr)) {
             return;
         }
@@ -3241,23 +3229,10 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
 
     // Lock the vertex buffer and copy vertices
     void* pVertices = nullptr;
-    typedef HRESULT (__stdcall *LockFunc)(
-        IDirect3DVertexBuffer9* buffer,
-        UINT OffsetToLock,
-        UINT SizeToLock,
-        void** ppbData,
-        DWORD Flags
-    );
-
-    LockFunc Lock = (LockFunc)(*(void***)g_UIVertexBuffer)[11];
-    HRESULT hr = Lock(g_UIVertexBuffer, 0, sizeof(vertices), &pVertices, 0);
+    HRESULT hr = g_UIVertexBuffer->Lock(0, sizeof(vertices), &pVertices, 0);
     if (SUCCEEDED(hr)) {
         memcpy(pVertices, vertices, sizeof(vertices));
-
-        // Unlock
-        typedef HRESULT (__stdcall *UnlockFunc)(IDirect3DVertexBuffer9* buffer);
-        UnlockFunc Unlock = (UnlockFunc)(*(void***)g_UIVertexBuffer)[12];
-        Unlock(g_UIVertexBuffer);
+        g_UIVertexBuffer->Unlock();
     }
 
     // Set up render state for 2D
@@ -3271,17 +3246,7 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
     }
 
     // Bind vertex buffer
-    typedef HRESULT (__stdcall *SetStreamSourceFunc)(
-        IDirect3DDevice9* device,
-        UINT StreamNumber,
-        IDirect3DVertexBuffer9* pStreamData,
-        UINT OffsetInBytes,
-        UINT Stride
-    );
-
-    SetStreamSourceFunc SetStreamSource =
-        (SetStreamSourceFunc)(*(void***)g_pD3DDevice)[100];
-    SetStreamSource(g_pD3DDevice, 0, g_UIVertexBuffer, 0, sizeof(UIVertex));
+    g_pD3DDevice->SetStreamSource(0, g_UIVertexBuffer, 0, sizeof(UIVertex));
 
     // Draw the quad (2 triangles = 4 vertices)
     // D3DPT_TRIANGLESTRIP = 5
@@ -3863,8 +3828,8 @@ void __cdecl FUN_0067a2a0() {
         // bit 1 = has color buffer
         // bit 2 = has depth buffer
         if ((target->flags & 1) == 0 && (target->flags & 6) != 0) {
-            // Set up render target
-            FUN_00678ef0(target);
+            // Set up render target (skip for now - it's a stub that might dereference null pointers)
+            // FUN_00678ef0(target);
 
             // Update current render target index
             g_CurrentRenderTarget = i;
@@ -3885,7 +3850,7 @@ void __cdecl FUN_0067a2a0() {
 
             // Clear the render target
             // IDirect3DDevice9::Clear is at vtable offset +0xac (method index 43)
-            g_pD3DDevice->Clear(
+            HRESULT hr = g_pD3DDevice->Clear(
                 0,              // Count (0 = entire viewport)
                 nullptr,        // pRects (nullptr = entire viewport)
                 clearFlags,     // Flags
@@ -3894,33 +3859,68 @@ void __cdecl FUN_0067a2a0() {
                 0               // Stencil
             );
 
+            if (FAILED(hr)) {
+                continue;  // Skip this render target if clear failed
+            }
+
             // Begin scene for rendering
             // IDirect3DDevice9::BeginScene is at vtable offset +0xa4 (method index 41)
-            g_pD3DDevice->BeginScene();
+            hr = g_pD3DDevice->BeginScene();
+
+            if (FAILED(hr)) {
+                continue;  // Skip rendering if BeginScene failed
+            }
 
             // ===================================================================
-            // TEST RENDERING CODE
+            // TEST RENDERING - Draw three colored rectangles
+            // Using DrawPrimitiveUP for simplicity (no vertex buffers needed)
             // ===================================================================
-            // Draw test colored rectangles to verify 2D rendering
-            DrawColoredQuad(50, 50, 200, 150, 0xFF0000FF);   // Blue rectangle
-            DrawColoredQuad(300, 50, 200, 150, 0xFFFF0000);  // Red rectangle
-            DrawColoredQuad(550, 50, 200, 150, 0xFF00FF00);  // Green rectangle
 
-            // Draw test text (will only work if font is loaded)
-            // For now, this will fail gracefully since we haven't loaded a font yet
-            // Uncomment when you have a font atlas file:
-            /*
-            static BitmapFont* g_TestFont = nullptr;
-            if (g_TestFont == nullptr) {
-                g_TestFont = LoadBitmapFont("font.png", 8, 16, 16);
-            }
-            if (g_TestFont != nullptr) {
-                DrawText(g_TestFont, "Hello World!", 100, 250, 0xFFFFFFFF);
-                DrawText(g_TestFont, "Red Text", 100, 280, 0xFFFF0000);
-                DrawText(g_TestFont, "Green Text", 100, 310, 0xFF00FF00);
-                DrawTextCentered(g_TestFont, "Centered Text", 200, 350, 400, 0xFFFFFF00);
-            }
-            */
+            UIVertex testVerts[4];
+
+            // Set up render state for 2D
+            g_pD3DDevice->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+            g_pD3DDevice->SetTexture(0, nullptr);
+
+            // Blue rectangle (left)
+            testVerts[0].x = 50.0f; testVerts[0].y = 50.0f; testVerts[0].z = 0.0f; testVerts[0].rhw = 1.0f;
+            testVerts[0].color = 0xFF0000FF; testVerts[0].u = 0.0f; testVerts[0].v = 0.0f;
+
+            testVerts[1].x = 250.0f; testVerts[1].y = 50.0f; testVerts[1].z = 0.0f; testVerts[1].rhw = 1.0f;
+            testVerts[1].color = 0xFF0000FF; testVerts[1].u = 1.0f; testVerts[1].v = 0.0f;
+
+            testVerts[2].x = 50.0f; testVerts[2].y = 200.0f; testVerts[2].z = 0.0f; testVerts[2].rhw = 1.0f;
+            testVerts[2].color = 0xFF0000FF; testVerts[2].u = 0.0f; testVerts[2].v = 1.0f;
+
+            testVerts[3].x = 250.0f; testVerts[3].y = 200.0f; testVerts[3].z = 0.0f; testVerts[3].rhw = 1.0f;
+            testVerts[3].color = 0xFF0000FF; testVerts[3].u = 1.0f; testVerts[3].v = 1.0f;
+
+            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
+
+            // Red rectangle (middle)
+            testVerts[0].x = 300.0f; testVerts[0].y = 50.0f;
+            testVerts[0].color = 0xFFFF0000;
+            testVerts[1].x = 500.0f; testVerts[1].y = 50.0f;
+            testVerts[1].color = 0xFFFF0000;
+            testVerts[2].x = 300.0f; testVerts[2].y = 200.0f;
+            testVerts[2].color = 0xFFFF0000;
+            testVerts[3].x = 500.0f; testVerts[3].y = 200.0f;
+            testVerts[3].color = 0xFFFF0000;
+
+            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
+
+            // Green rectangle (right)
+            testVerts[0].x = 550.0f; testVerts[0].y = 50.0f;
+            testVerts[0].color = 0xFF00FF00;
+            testVerts[1].x = 750.0f; testVerts[1].y = 50.0f;
+            testVerts[1].color = 0xFF00FF00;
+            testVerts[2].x = 550.0f; testVerts[2].y = 200.0f;
+            testVerts[2].color = 0xFF00FF00;
+            testVerts[3].x = 750.0f; testVerts[3].y = 200.0f;
+            testVerts[3].color = 0xFF00FF00;
+
+            g_pD3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, testVerts, sizeof(UIVertex));
+
             // ===================================================================
         }
     }
