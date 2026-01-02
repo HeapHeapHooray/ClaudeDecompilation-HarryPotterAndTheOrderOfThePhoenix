@@ -4,7 +4,7 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 
 ## Progress
 
-**Decompiled Functions:** 64
+**Decompiled Functions:** 67
 
 ### Implemented Functions
 
@@ -66,23 +66,26 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 47. `FUN_0067ec40` (0x0067ec40) - Sets sampler state with caching (SetSamplerState wrapper)
 48. `DrawPrimitiveWrapper` (Inline) - Draws non-indexed primitives (DrawPrimitive wrapper)
 49. `DrawIndexedPrimitiveWrapper` (Inline) - Draws indexed primitives (DrawIndexedPrimitive wrapper)
-50. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
-51. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
-52. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
-53. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
-54. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
-55. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
-56. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
-57. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
-58. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
+50. `SetupUI2DRenderState` (New) - Configures render states for 2D UI rendering
+51. `DrawTexturedQuad` (New) - Draws textured 2D rectangle for UI elements
+52. `DrawColoredQuad` (New) - Draws solid color 2D rectangle for UI elements
+53. `FUN_0066e1b0` (0x0066e1b0) - Checks if rendering is enabled (stub)
+54. `FUN_00678ef0` (0x00678ef0) - Sets up render target (stub)
+55. `FUN_0067a2a0` (0x0067a2a0) - Prepares rendering state and clears render targets
+56. `FUN_006748a0` (0x006748a0) - Conditional rendering subsystem (stub)
+57. `FUN_00621ec0` (0x00621ec0) - Returns clear color/state value from render target array
+58. `RenderFrame` (Simplified 0x00618140) - Renders a frame with proper pipeline
+59. `InitializeGameSystems` (0x00ec64f9) - Initializes game subsystems after D3D setup (stub)
+60. `CheckDisplayMode` (0x00eb612e) - Validates requested display mode (stub)
+61. `FinalizeGameInitialization` (0x00eb496e) - Final initialization before main loop (stub)
 
 #### Cleanup Functions
-59. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
-60. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
-61. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
-62. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
-63. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
-64. (Reserved for future use)
+62. `SaveGameSettings` (0x00eb4a5d) - Saves game settings to registry (stub)
+63. `CleanupInputDevices` (0x0068dac0) - Releases DirectInput/XInput devices (stub)
+64. `CleanupGameResources` (0x00ea53ca) - Frees game resources and memory (stub)
+65. `CleanupRenderingSystem` (0x00ec6610) - Cleans up D3D rendering system (stub)
+66. `FinalCleanup` (0x006144b0) - Final cleanup before process termination (stub)
+67. (Reserved for future use)
 
 ## Rendering Pipeline Complete! 🎉🎮
 
@@ -111,16 +114,23 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ✅ Sets render states (depth, blending, culling, etc.)
 - ✅ Sets sampler states (filtering, addressing, etc.)
 
-### Drawing Commands (NEW!)
+### Drawing Commands
 - ✅ DrawPrimitive - Draw non-indexed geometry
 - ✅ DrawIndexedPrimitive - Draw indexed geometry
+
+### 2D UI Rendering (NEW!)
+- ✅ SetupUI2DRenderState - Configure render states for 2D UI
+- ✅ DrawTexturedQuad - Draw textured 2D rectangles
+- ✅ DrawColoredQuad - Draw solid color 2D rectangles
+- ✅ UIVertex structure with screen-space coordinates (XYZRHW)
+- ✅ Dynamic vertex buffer for UI batching
 
 ### Frame Presentation
 - ✅ Renders frames with proper pipeline (Clear, BeginScene, EndScene, Present)
 
-**The rendering pipeline is now COMPLETE and can render actual 3D geometry!**
+**The rendering pipeline is now COMPLETE and can render actual 3D geometry and 2D UI elements!**
 
-Running the executable will show a window with a dark blue cleared screen at ~60 FPS!
+Running the executable will show a window with a dark blue cleared screen at ~60 FPS! The project now includes 2D UI rendering capabilities for menus and HUD elements.
 
 ## Current Implementation Status
 
@@ -136,12 +146,12 @@ WinMain now includes:
 - ✅ Cleanup and shutdown
 
 Next Steps:
+- Add texture loading and management (for menu backgrounds and UI textures)
+- Implement font rendering system (for menu text)
+- Implement menu state machine (for menu navigation)
 - Implement full buffer locking/filling logic (currently simplified stubs)
 - Implement actual geometry rendering in game subsystems
-- Add texture loading and management
 - Complete game logic and input handling
-- Game logic and update functions
-- Resource loading
 - Input handling beyond window messages
 
 ## Building

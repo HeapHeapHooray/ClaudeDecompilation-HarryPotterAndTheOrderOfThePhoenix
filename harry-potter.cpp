@@ -1242,6 +1242,23 @@ static DWORD g_RenderStateCache[256] = {0};
 static DWORD g_SamplerStateCache[8 * 32] = {0};
 
 // ============================================================================
+// 2D UI RENDERING GLOBALS
+// ============================================================================
+
+// Screen dimensions for 2D coordinate system
+// These should be set from the actual window/backbuffer size
+static DWORD g_ScreenWidth = 800;
+static DWORD g_ScreenHeight = 600;
+
+// Temporary vertex buffer for UI rendering
+// We'll use a dynamic vertex buffer and fill it each frame
+static IDirect3DVertexBuffer9* g_UIVertexBuffer = nullptr;
+static const DWORD g_UIVertexBufferSize = 1024;  // Max vertices per batch
+
+// UI rendering state (to restore after UI rendering)
+static bool g_UI2DStateActive = false;
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1317,6 +1334,9 @@ HRESULT __cdecl FUN_0067eca0(DWORD stateType, DWORD value); // 0x0067eca0 - Sets
 HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value); // 0x0067ec40 - Sets sampler state with caching
 HRESULT __cdecl DrawPrimitiveWrapper(DWORD primitiveType, DWORD startVertex, DWORD primitiveCount); // Helper - Draws non-indexed primitives
 HRESULT __cdecl DrawIndexedPrimitiveWrapper(DWORD primitiveType, INT baseVertexIndex, DWORD minVertexIndex, DWORD numVertices, DWORD startIndex, DWORD primitiveCount); // Helper - Draws indexed primitives
+void __cdecl SetupUI2DRenderState(); // Helper - Configure render states for 2D UI rendering
+void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y, float width, float height, D3DCOLOR color); // Helper - Draw textured 2D quad
+void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOLOR color); // Helper - Draw solid color 2D quad
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2993,6 +3013,309 @@ HRESULT __cdecl DrawIndexedPrimitiveWrapper(DWORD primitiveType, INT baseVertexI
     DrawIndexedPrimitiveFunc DrawIndexedPrimitive = (DrawIndexedPrimitiveFunc)(*(void***)g_pD3DDevice)[82];
     return DrawIndexedPrimitive(g_pD3DDevice, primitiveType, baseVertexIndex,
                                  minVertexIndex, numVertices, startIndex, primitiveCount);
+}
+
+// ============================================================================
+// 2D UI RENDERING SYSTEM
+// ============================================================================
+
+// UI Vertex structure for 2D rendering
+// FVF: D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1
+struct UIVertex {
+    float x, y, z, rhw;  // Transformed position (screen space)
+    D3DCOLOR color;      // Vertex color (ARGB)
+    float u, v;          // Texture coordinates
+};
+
+// FVF flags for UI vertices
+// D3DFVF_XYZRHW = 0x004 (pre-transformed coordinates)
+// D3DFVF_DIFFUSE = 0x040 (vertex color)
+// D3DFVF_TEX1 = 0x100 (1 set of texture coordinates)
+#define UI_FVF (0x004 | 0x040 | 0x100)  // 0x144
+
+// ============================================================================
+// Function: SetupUI2DRenderState
+// Original Address: N/A (Helper function)
+//
+// Configures D3D render states for 2D UI rendering.
+//
+// This sets up the rendering pipeline for drawing 2D UI elements:
+// - Disables depth testing (2D layering by draw order)
+// - Enables alpha blending for transparency
+// - Disables lighting (vertex colors used instead)
+// - Sets up texture filtering for UI
+// - Disables culling (2D quads face camera)
+//
+// Call this before drawing UI elements, and restore states after.
+//
+// D3DFVF_XYZRHW means vertices are already in screen space (pixels),
+// so no world/view/projection transforms are needed.
+//
+// Parameters:
+//   None
+//
+// Returns:
+//   void
+// ============================================================================
+
+void __cdecl SetupUI2DRenderState() {
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    g_UI2DStateActive = true;
+
+    // Disable depth testing - 2D elements drawn in order
+    FUN_0067eca0(7, 0);     // D3DRS_ZENABLE = FALSE
+    FUN_0067eca0(14, 0);    // D3DRS_ZWRITEENABLE = FALSE
+
+    // Enable alpha blending for transparency
+    FUN_0067eca0(27, 1);    // D3DRS_ALPHABLENDENABLE = TRUE
+    FUN_0067eca0(19, 5);    // D3DRS_SRCBLEND = D3DBLEND_SRCALPHA
+    FUN_0067eca0(20, 6);    // D3DRS_DESTBLEND = D3DBLEND_INVSRCALPHA
+
+    // Disable lighting - use vertex colors
+    FUN_0067eca0(137, 0);   // D3DRS_LIGHTING = FALSE
+
+    // Disable culling - 2D quads always face camera
+    FUN_0067eca0(22, 1);    // D3DRS_CULLMODE = D3DCULL_NONE
+
+    // Set fill mode to solid
+    FUN_0067eca0(8, 3);     // D3DRS_FILLMODE = D3DFILL_SOLID
+
+    // Disable fog for UI
+    FUN_0067eca0(28, 0);    // D3DRS_FOGENABLE = FALSE
+
+    // Set texture filtering - linear filtering for smooth UI
+    FUN_0067ec40(0, 5, 2);  // D3DSAMP_MINFILTER = D3DTEXF_LINEAR
+    FUN_0067ec40(0, 6, 2);  // D3DSAMP_MAGFILTER = D3DTEXF_LINEAR
+    FUN_0067ec40(0, 7, 1);  // D3DSAMP_MIPFILTER = D3DTEXF_POINT
+
+    // Set texture addressing to clamp (don't wrap UI textures)
+    FUN_0067ec40(0, 1, 3);  // D3DSAMP_ADDRESSU = D3DTADDRESS_CLAMP
+    FUN_0067ec40(0, 2, 3);  // D3DSAMP_ADDRESSV = D3DTADDRESS_CLAMP
+
+    // Set vertex shader to null (fixed function)
+    FUN_0067ee00(0);
+
+    // Set FVF for UI vertices (pre-transformed)
+    FUN_0067ee50(UI_FVF);
+}
+
+// ============================================================================
+// Function: DrawTexturedQuad
+// Original Address: N/A (Helper function)
+//
+// Draws a textured 2D rectangle on screen.
+//
+// This is the primary function for rendering textured UI elements like
+// backgrounds, buttons, icons, etc. Uses screen-space coordinates where:
+// - (0, 0) is top-left corner
+// - (width, height) is bottom-right corner
+// - Z is always 0 for 2D elements
+// - RHW is always 1.0 (reciprocal homogeneous W for pre-transformed verts)
+//
+// The quad is drawn as two triangles sharing the diagonal.
+//
+// Parameters:
+//   texture - IDirect3DTexture9* to apply (can be nullptr for vertex color only)
+//   x - Left edge position in pixels
+//   y - Top edge position in pixels
+//   width - Width in pixels
+//   height - Height in pixels
+//   color - Vertex color modulation (0xFFFFFFFF for no tint)
+//
+// Texture coordinates:
+//   (0,0) = top-left of texture
+//   (1,1) = bottom-right of texture
+//
+// Returns:
+//   void
+//
+// Example:
+//   DrawTexturedQuad(myTexture, 100, 50, 200, 100, 0xFFFFFFFF);
+//   // Draws texture at (100, 50) with size 200x100
+// ============================================================================
+
+void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
+                               float width, float height, D3DCOLOR color) {
+    if (g_pD3DDevice == nullptr) {
+        return;
+    }
+
+    // Calculate quad corners
+    float x1 = x;
+    float y1 = y;
+    float x2 = x + width;
+    float y2 = y + height;
+
+    // Pixel offset adjustment for D3D9
+    // D3D9 uses top-left pixel centers, so subtract 0.5 for exact alignment
+    float offset = -0.5f;
+    x1 += offset;
+    y1 += offset;
+    x2 += offset;
+    y2 += offset;
+
+    // Create quad vertices (two triangles)
+    // Triangle 1: (0,1,2) = top-left, top-right, bottom-left
+    // Triangle 2: (2,1,3) = bottom-left, top-right, bottom-right
+    UIVertex vertices[4];
+
+    // Top-left
+    vertices[0].x = x1;
+    vertices[0].y = y1;
+    vertices[0].z = 0.0f;
+    vertices[0].rhw = 1.0f;
+    vertices[0].color = color;
+    vertices[0].u = 0.0f;
+    vertices[0].v = 0.0f;
+
+    // Top-right
+    vertices[1].x = x2;
+    vertices[1].y = y1;
+    vertices[1].z = 0.0f;
+    vertices[1].rhw = 1.0f;
+    vertices[1].color = color;
+    vertices[1].u = 1.0f;
+    vertices[1].v = 0.0f;
+
+    // Bottom-left
+    vertices[2].x = x1;
+    vertices[2].y = y2;
+    vertices[2].z = 0.0f;
+    vertices[2].rhw = 1.0f;
+    vertices[2].color = color;
+    vertices[2].u = 0.0f;
+    vertices[2].v = 1.0f;
+
+    // Bottom-right
+    vertices[3].x = x2;
+    vertices[3].y = y2;
+    vertices[3].z = 0.0f;
+    vertices[3].rhw = 1.0f;
+    vertices[3].color = color;
+    vertices[3].u = 1.0f;
+    vertices[3].v = 1.0f;
+
+    // Create a temporary vertex buffer if we don't have one
+    // In a real implementation, we'd want to batch multiple quads
+    if (g_UIVertexBuffer == nullptr) {
+        typedef HRESULT (__stdcall *CreateVertexBufferFunc)(
+            IDirect3DDevice9* device,
+            UINT Length,
+            DWORD Usage,
+            DWORD FVF,
+            DWORD Pool,
+            IDirect3DVertexBuffer9** ppVertexBuffer,
+            HANDLE* pSharedHandle
+        );
+
+        CreateVertexBufferFunc CreateVertexBuffer =
+            (CreateVertexBufferFunc)(*(void***)g_pD3DDevice)[26];
+
+        // D3DUSAGE_DYNAMIC = 0x200, D3DUSAGE_WRITEONLY = 0x008
+        // D3DPOOL_DEFAULT = 0
+        HRESULT hr = CreateVertexBuffer(g_pD3DDevice,
+                                        g_UIVertexBufferSize * sizeof(UIVertex),
+                                        0x200 | 0x008,  // DYNAMIC | WRITEONLY
+                                        UI_FVF,
+                                        0,              // D3DPOOL_DEFAULT
+                                        &g_UIVertexBuffer,
+                                        nullptr);
+        if (FAILED(hr)) {
+            return;
+        }
+    }
+
+    // Lock the vertex buffer and copy vertices
+    void* pVertices = nullptr;
+    typedef HRESULT (__stdcall *LockFunc)(
+        IDirect3DVertexBuffer9* buffer,
+        UINT OffsetToLock,
+        UINT SizeToLock,
+        void** ppbData,
+        DWORD Flags
+    );
+
+    LockFunc Lock = (LockFunc)(*(void***)g_UIVertexBuffer)[11];
+    HRESULT hr = Lock(g_UIVertexBuffer, 0, sizeof(vertices), &pVertices, 0);
+    if (SUCCEEDED(hr)) {
+        memcpy(pVertices, vertices, sizeof(vertices));
+
+        // Unlock
+        typedef HRESULT (__stdcall *UnlockFunc)(IDirect3DVertexBuffer9* buffer);
+        UnlockFunc Unlock = (UnlockFunc)(*(void***)g_UIVertexBuffer)[12];
+        Unlock(g_UIVertexBuffer);
+    }
+
+    // Set up render state for 2D
+    SetupUI2DRenderState();
+
+    // Set texture
+    if (texture != nullptr) {
+        FUN_0067ed70((DWORD)texture, 0);
+    } else {
+        FUN_0067ed70(0, 0);  // No texture
+    }
+
+    // Bind vertex buffer
+    typedef HRESULT (__stdcall *SetStreamSourceFunc)(
+        IDirect3DDevice9* device,
+        UINT StreamNumber,
+        IDirect3DVertexBuffer9* pStreamData,
+        UINT OffsetInBytes,
+        UINT Stride
+    );
+
+    SetStreamSourceFunc SetStreamSource =
+        (SetStreamSourceFunc)(*(void***)g_pD3DDevice)[100];
+    SetStreamSource(g_pD3DDevice, 0, g_UIVertexBuffer, 0, sizeof(UIVertex));
+
+    // Draw the quad (2 triangles = 4 vertices)
+    // D3DPT_TRIANGLESTRIP = 5
+    DrawPrimitiveWrapper(5, 0, 2);
+}
+
+// ============================================================================
+// Function: DrawColoredQuad
+// Original Address: N/A (Helper function)
+//
+// Draws a solid color 2D rectangle on screen.
+//
+// This is a convenience function for drawing colored UI elements without
+// textures, such as:
+// - Solid color backgrounds
+// - Colored borders
+// - Placeholder buttons
+// - Debug overlays
+//
+// Internally calls DrawTexturedQuad with nullptr texture.
+//
+// Parameters:
+//   x - Left edge position in pixels
+//   y - Top edge position in pixels
+//   width - Width in pixels
+//   height - Height in pixels
+//   color - Fill color (ARGB format, e.g., 0xFFFF0000 for red)
+//
+// Color format:
+//   0xAARRGGBB
+//   AA = alpha (00=transparent, FF=opaque)
+//   RR = red
+//   GG = green
+//   BB = blue
+//
+// Returns:
+//   void
+//
+// Example:
+//   DrawColoredQuad(50, 50, 100, 100, 0xFF0000FF);  // Blue square
+//   DrawColoredQuad(0, 0, 800, 600, 0x80000000);    // Semi-transparent black background
+// ============================================================================
+
+void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOLOR color) {
+    DrawTexturedQuad(nullptr, x, y, width, height, color);
 }
 
 // ============================================================================

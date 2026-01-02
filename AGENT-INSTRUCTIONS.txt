@@ -1,17 +1,119 @@
-1. List all function declarations in harry-potter.cpp that do not have a definition, or the definition is just a stub.
-2. Pick the first of those and get it's address in hp.exe (it's in the comment).
-3. Decompile that function in the previous address mentioned, the address refers to hp.exe (decompile it in c++, use Ghidra if needed).
-4. Add the decompiled function definition to harry-potter.cpp, if it has any function call that is not in harry-potter.cpp add it's declaration with the commented address somewhere, make sure everything including the function have their respective address in hp.exe clearly commented. Also comment all the code explaining what it does.
-5. If there is a dangling declaration of the function remove it, only the newly added definition is needed.
-6. Comment "WELL DEFINED FUNCTION, NOT A STUB" to functions you have implemented right now that are not a stub.
-7. Compile harry-potter.cpp to Microsoft Windows (GUI subsystem) targeting the Intel 80386 (x86) architecture, it must be called harry.potter.exe. (use "make")
-8. Make sure it compiles succesfully.
-9. Count how many times the comment "WELL DEFINED FUNCTION, NOT A STUB" appears in harry-potter.cpp, and update README.md with that as the current number of decompiled functions.
-10. Commit all changes as "Implemented {FUNCTION_NAME_HERE}".
+## CURRENT GOAL: IMPLEMENT FULL GAME RENDERING PIPELINE (PATH B)
 
-GUIDELINES:
+## Progress So Far:
+- ✅ Window creation working
+- ✅ Direct3D9 initialization complete (InitDirect3D9, CreateD3DDevice)
+- ✅ Basic render loop with Clear/Present working
+- ✅ Dark blue screen rendering at 60 FPS
+- 🎯 NEXT: Implement actual game rendering pipeline
+
+## Critical Rendering Functions to Decompile (IN ORDER):
+
+The game's main render loop calls these functions in MainGameLoop:
+1. **FUN_0067d310** (0x0067d310) - Device state management & BeginScene
+   - Checks device state, handles device lost/reset
+   - Calls BeginScene (vtable offset +0xc on g_pD3DDevice)
+   - Called every frame before rendering
+
+2. **FUN_0067b320** (0x0067b320) - Main render orchestrator
+   - Calls all game subsystems
+   - Updates scene (FUN_005ea560, FUN_006838d0, FUN_0067a2a0)
+   - Calls FUN_0067d460 for EndScene/Present
+   - This is the heart of game rendering
+
+3. **FUN_0067d460** (0x0067d460) - EndScene & Present
+   - Calls EndScene (vtable offset +0xa8)
+   - Calls Present (vtable offset +0x44)
+   - Renders any final overlays
+
+## WHERE TO FIND THESE:
+
+All decompiled functions are in:
+`/home/heap/Documents/HarryPotterAndTheOrderOfThePhoenix/GhidraMethodAttempt2/hp_cleaned.c`
+
+To find a function:
+```bash
+grep -n "^void FUN_0067d310\|^undefined4 FUN_0067d310" hp_cleaned.c
+sed -n 'START_LINE,END_LINEp' hp_cleaned.c
+```
+
+## DECOMPILATION WORKFLOW:
+
+For each function above:
+
+1. **Find in Ghidra output**:
+   ```bash
+   grep -n "FUN_XXXXXXXX at XXXXXXXX" hp_cleaned.c
+   sed -n 'LINE_NUMBER,LINE_NUMBER+200p' hp_cleaned.c
+   ```
+
+2. **Analyze the function**:
+   - Understand what it does
+   - Identify all called functions
+   - Map DAT_XXXXXXXX to proper global variables
+   - Identify vtable offsets for D3D device calls
+
+3. **Add to harry-potter.cpp**:
+   - Add function with proper signature
+   - Comment "WELL DEFINED FUNCTION, NOT A STUB"
+   - Add detailed comments explaining the code
+   - Include original address in comments
+   - Add forward declarations for any new functions
+
+4. **Handle dependencies**:
+   - For each called function not yet in harry-potter.cpp:
+     - Add forward declaration with address comment
+     - OR implement it as a stub
+     - OR decompile it if critical
+
+5. **Compile and test**:
+   ```bash
+   make
+   ```
+
+6. **Commit**:
+   ```bash
+   git add harry-potter.cpp README.md
+   git commit -m "Implemented {FUNCTION_NAME}"
+   ```
+
+## IMPORTANT NOTES:
+
+### D3D Device Vtable Offsets:
+The game uses `g_pD3DDevice` (at 0x00bf1920) for all rendering.
+
+Common vtable offsets:
+- +0x0c = TestCooperativeLevel (check device state)
+- +0x10 = GetDeviceCaps
+- +0x40 = Reset (device lost recovery)
+- +0x44 = Present (show frame)
+- +0xa4 = BeginScene
+- +0xa8 = EndScene
+- +0xac = Clear
+- Many more for SetTexture, DrawPrimitive, etc.
+
+### Global Variables:
+- `g_pD3DDevice` (0x00bf1920) = IDirect3DDevice9* device
+- `DAT_00bf19b8` = Frame counter
+- `DAT_00bf18aa` = Device lost flag
+- Map other DAT_XXXXXXXX as you encounter them
+
+### Stub Functions:
+If a called function is complex and not critical for basic rendering:
+- Create a stub that does nothing or returns success
+- Add TODO comment
+- Come back to it later
+
+### Incremental Progress:
+- Start with FUN_0067d310 (simplest of the three)
+- Then FUN_0067d460
+- Finally FUN_0067b320 (most complex)
+- Each function might require decompiling 5-10 helper functions
+
+## GUIDELINES:
 
 Do not use raw addresses, either use a global variable or a reference to a local object.
 Import libraries if needed, dont use IAT raw addresses.
 Don't implement things like a exception handler if it's already handled by C++ runtime.
 Make use of "TODO" comments, and make sure you complete TODOs too when possible.
+Document your progress - update RENDERING_PLAN.md with what works.
