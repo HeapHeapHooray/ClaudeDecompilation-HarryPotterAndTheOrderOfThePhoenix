@@ -5,6 +5,11 @@
 # Game executable (binary file, too large for git)
 hp.exe
 
+# Game assets (large binary files extracted from game archives)
+*.big
+*.vp6
+*.mem
+
 # Claude-related files/directories
 .claude/
 .claude

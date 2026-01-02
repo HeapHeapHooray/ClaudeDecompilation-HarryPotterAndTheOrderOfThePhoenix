@@ -165,8 +165,17 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ✅ Texture locking and pixel filling
 - ✅ Support for arbitrary texture sizes and colors
 
-### Menu System (NEW!)
-- ✅ Full-screen textured background rendering
+### Texture Loading System (NEW!)
+- ✅ FUN_0061efa0 - Load texture by resource name (matches original game architecture)
+- ✅ TextureResourceEntry structure (17-byte structure matching binary)
+- ✅ LoadTextureFromFile - PNG texture loading via D3DX9
+- ✅ Fallback to programmatic textures if file not found
+- ✅ Logging for debugging texture loading success/failure
+- ✅ Demonstrates real game code path with PNG fallback support
+- ⏭️ Full .mem/.vp6 parser (next: load original game texture formats)
+
+### Menu System
+- ✅ Full-screen textured background rendering via FUN_0061efa0
 - ✅ Menu UI boxes with alpha blending
 - ✅ Text rendering for menu title and options
 - ✅ Layered composition (background → boxes → text)
@@ -195,11 +204,12 @@ WinMain now includes:
 
 Next Steps:
 - ✅ Menu rendering with textures and fonts (COMPLETED!)
+- ✅ Texture loading system with PNG fallback (COMPLETED!)
 - Add menu interaction (mouse/keyboard input, button hover/click states)
 - Implement menu state machine (menu navigation, state transitions)
 - Improve font quality (proper character shapes instead of block glyphs)
 - Load original game assets (.mem texture format, .vp6 video files)
-- Implement custom game texture format loaders
+- Implement full .mem/.vp6 parser and texture cache system
 - Implement full buffer locking/filling logic (currently simplified stubs)
 - Implement actual geometry rendering in game subsystems
 - Complete game logic and input handling

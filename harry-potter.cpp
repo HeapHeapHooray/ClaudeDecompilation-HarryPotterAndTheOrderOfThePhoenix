@@ -1352,7 +1352,17 @@ void __cdecl DrawTextCentered(BitmapFont* font, const char* text, float x, float
 float __cdecl GetTextWidth(BitmapFont* font, const char* text); // Helper - Get text width in pixels
 
 // Menu system functions
-struct TextureResourceEntry;  // Texture resource entry structure
+// Structure: TextureResourceEntry - Used by FUN_0061efa0
+struct TextureResourceEntry {
+    const char* resourceName;      // +0x00: Resource name (e.g., "packshot_2_mainmenu")
+    void* textureData;              // +0x04: Pointer to loaded texture data (from cache)
+    int unknown1;                   // +0x08: Unknown field
+    char flags1;                    // +0x0c: Unknown flag
+    char typeFlag;                  // +0x0d: Type flag (0=video/vp6, non-zero=texture/mem)
+    char unknown2[2];               // +0x0e: Padding/unknown
+    void* callbackOrData;           // +0x10: Callback function pointer or additional data
+};
+
 void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceName); // 0x0061efa0 - Load texture by resource name
 void __cdecl FUN_0061ed00(int param1, int param2); // 0x0061ed00 - Video/texture file loader
 void __cdecl FUN_00475e50(int param1); // 0x00475e50 - Menu helper function
@@ -3969,14 +3979,29 @@ void __cdecl FUN_0067a2a0() {
             }
 
             // ===================================================================
-            // MENU RENDERING - Simple main menu
+            // MENU RENDERING - Using real game architecture
             // ===================================================================
 
-            // Create textured background once
+            // Load menu background texture once using real game architecture
             static IDirect3DTexture9* menuBackground = nullptr;
-            if (menuBackground == nullptr) {
-                // Create a dark purple/blue gradient texture (128x128)
-                menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);  // Dark purple
+            static bool menuTextureAttempted = false;
+
+            if (!menuTextureAttempted) {
+                menuTextureAttempted = true;
+
+                // Use the real game's texture loading system!
+                // This calls FUN_0061efa0 just like the game does in state 4
+                TextureResourceEntry menuTexture;
+                FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");
+
+                if (menuTexture.textureData != nullptr) {
+                    menuBackground = (IDirect3DTexture9*)menuTexture.textureData;
+                    LogMessage("Successfully loaded menu background via FUN_0061efa0");
+                } else {
+                    // Fallback to programmatic texture if PNG not found
+                    menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);
+                    LogMessage("Using fallback programmatic texture for menu");
+                }
             }
 
             // Create font once
@@ -5292,25 +5317,10 @@ void DetectCPUFeatures() {
 //
 // See MEM_FORMAT_ANALYSIS.md for details on the texture loading system.
 // ============================================================================
-
-// ----------------------------------------------------------------------------
-// Structure: TextureResourceEntry
-// Original: Used by FUN_0061efa0
 //
-// Represents a texture resource entry with name and loaded data pointer.
-// This structure is populated when loading textures by resource name.
-// ----------------------------------------------------------------------------
-
-struct TextureResourceEntry {
-    const char* resourceName;      // +0x00: Resource name (e.g., "packshot_2_mainmenu")
-    void* textureData;              // +0x04: Pointer to loaded texture data (from cache)
-    int unknown1;                   // +0x08: Unknown field
-    char flags1;                    // +0x0c: Unknown flag
-    char typeFlag;                  // +0x0d: Type flag (0=video/vp6, non-zero=texture/mem)
-    char unknown2[2];               // +0x0e: Padding/unknown
-    void* callbackOrData;           // +0x10: Callback function pointer or additional data
-};
-
+// NOTE: TextureResourceEntry structure is defined near the top of this file
+//       with other forward declarations (around line 1356).
+//
 // ----------------------------------------------------------------------------
 // Global Variables for Menu System
 // ----------------------------------------------------------------------------
@@ -5370,17 +5380,34 @@ void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceNa
         outEntry->resourceName = resourceName;
 
         // TODO: Look up in texture cache (thunk_FUN_00eb89ea)
-        // Original code:
-        //   piVar2 = (int *)thunk_FUN_00eb89ea();
-        //   puVar1 = (undefined4 *)*piVar2;
-        //   if (puVar1 != NULL) {
-        //       outEntry->textureData = *puVar1;
-        //       outEntry->typeFlag = *(char *)((int)puVar1 + 5);
-        //       outEntry->flags1 = *(char *)(puVar1 + 1);
-        //   }
+        // Original code would call texture manager here
 
-        // For now, just set flags to indicate this is a texture (not video)
-        outEntry->typeFlag = 1;  // 1 = texture (.mem file)
+        // TEMPORARY IMPLEMENTATION: Load from PNG file
+        // This demonstrates the architecture working while we implement
+        // proper .mem/.vp6 parsing and texture cache system.
+        //
+        // Try to load {resourceName}.png using our LoadTextureFromFile helper
+        char filename[256];
+        sprintf(filename, "%s.png", resourceName);
+
+        IDirect3DTexture9* texture = LoadTextureFromFile(filename);
+        if (texture != nullptr) {
+            // Successfully loaded PNG file
+            outEntry->textureData = texture;
+            outEntry->typeFlag = 1;  // 1 = texture (not video)
+
+            // Log success for debugging
+            char logMsg[512];
+            sprintf(logMsg, "FUN_0061efa0: Loaded texture '%s' from PNG file", resourceName);
+            LogMessage(logMsg);
+        } else {
+            // File not found, set flags but leave textureData null
+            outEntry->typeFlag = 1;  // Still a texture type
+
+            char logMsg[512];
+            sprintf(logMsg, "FUN_0061efa0: Failed to load '%s' (file not found)", filename);
+            LogMessage(logMsg);
+        }
     }
 }
 
