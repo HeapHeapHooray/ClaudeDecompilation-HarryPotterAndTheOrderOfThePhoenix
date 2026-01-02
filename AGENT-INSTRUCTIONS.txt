@@ -1,119 +1,367 @@
-## CURRENT GOAL: IMPLEMENT FULL GAME RENDERING PIPELINE (PATH B)
+## CURRENT GOAL: IMPLEMENT .MEM TEXTURE PARSER FOR REAL GAME MENU
 
-## Progress So Far:
-- ✅ Window creation working
-- ✅ Direct3D9 initialization complete (InitDirect3D9, CreateD3DDevice)
-- ✅ Basic render loop with Clear/Present working
-- ✅ Dark blue screen rendering at 60 FPS
-- 🎯 NEXT: Implement actual game rendering pipeline
+## Current Status (As of Commit 92cadaa):
+- ✅ Window creation and D3D9 initialization
+- ✅ Full rendering pipeline (vertex buffers, textures, fonts)
+- ✅ 2D UI rendering system (DrawTexturedQuad, DrawColoredQuad, DrawText)
+- ✅ **Menu system architecture decompiled from original game**
+- ✅ Main menu state machine (FUN_00473590) implemented
+- ✅ Texture loading architecture (FUN_0061efa0, FUN_0061ed00) implemented
+- 🎯 **NEXT: Implement .mem texture format parser to load actual game graphics**
 
-## Critical Rendering Functions to Decompile (IN ORDER):
+## What Was Done - Menu System Implementation
 
-The game's main render loop calls these functions in MainGameLoop:
-1. **FUN_0067d310** (0x0067d310) - Device state management & BeginScene
-   - Checks device state, handles device lost/reset
-   - Calls BeginScene (vtable offset +0xc on g_pD3DDevice)
-   - Called every frame before rendering
+### 1. Decompiled Main Menu State Machine
+**Function:** `FUN_00473590` (0x00473590)
+**Location:** `harry-potter.cpp` lines 5537-5658
+**Status:** Exact decompilation from original binary
 
-2. **FUN_0067b320** (0x0067b320) - Main render orchestrator
-   - Calls all game subsystems
-   - Updates scene (FUN_005ea560, FUN_006838d0, FUN_0067a2a0)
-   - Calls FUN_0067d460 for EndScene/Present
-   - This is the heart of game rendering
+The game's menu is a 5-state machine:
+- State 0: Initial menu setup
+- State 1: Wait for menu ready
+- State 3: Input checking / attract mode timeout
+- State 4: **Load "packshot_2_mainmenu" texture** ← The actual game menu!
+- State 5: Menu active / wait for user action
 
-3. **FUN_0067d460** (0x0067d460) - EndScene & Present
-   - Calls EndScene (vtable offset +0xa8)
-   - Calls Present (vtable offset +0x44)
-   - Renders any final overlays
+### 2. Texture Loading System
+**Functions:**
+- `FUN_0061efa0` (0x0061efa0) - Load texture by resource name
+- `FUN_0061ed00` (0x0061ed00) - Video/texture file loader
+- `TextureResourceEntry` structure (lines 5304-5312)
 
-## WHERE TO FIND THESE:
+**Key Point:** Game loads textures by **resource name**, not file path!
+Example: "packshot_2_mainmenu" → searches for packshot_2_mainmenu.mem
 
-All decompiled functions are in:
-`/home/heap/Documents/HarryPotterAndTheOrderOfThePhoenix/GhidraMethodAttempt2/hp_cleaned.c`
+### 3. Helper Functions (All Stubs)
+- `FUN_00475e50` (0x00475e50) - Menu state change handler
+- `FUN_00475d50` (0x00475d50) - Menu helper
+- `FUN_004eb3e0` (0x004eb3e0) - Create menu action ("Proceed" button)
+- `FUN_005fcff0` (0x005fcff0) - Menu action execution
+- `FUN_0050b930` (0x0050b930) - Conditional menu function
 
-To find a function:
-```bash
-grep -n "^void FUN_0067d310\|^undefined4 FUN_0067d310" hp_cleaned.c
-sed -n 'START_LINE,END_LINEp' hp_cleaned.c
+### 4. Documentation Created
+- **MEM_FORMAT_ANALYSIS.md** - Complete analysis of texture system (8.6KB)
+- **MENU_IMPLEMENTATION_SUMMARY.md** - Implementation summary (8.7KB)
+
+READ THESE FIRST before implementing anything!
+
+## What Currently Shows
+
+The game window displays a **test menu** with:
+- Programmatic dark purple background
+- Semi-transparent UI boxes
+- "HARRY POTTER" title text
+- Menu options: New Game, Load Game, Options, Exit
+
+**This is NOT the real game menu!** It's test code using programmatic graphics.
+
+The real menu code is implemented but needs actual .mem files to display.
+
+## Critical: Understanding the Architecture
+
+### How Original Game Loads Textures
+
+1. **Resource Name → File Registry Lookup**
+   - Game uses resource names like "packshot_2_mainmenu"
+   - Looks up in file registry (DAT_00e6b37c)
+   - Registry maps names to .mem file data/locations
+
+2. **Texture Cache System**
+   - C++ std::map-based cache (thunk_FUN_00eb89ea)
+   - Caches loaded textures to avoid reloading
+   - Returns texture data pointer
+
+3. **File Types**
+   - `.mem` files = Textures (custom binary format)
+   - `.vp6` files = Videos (VP6 codec)
+
+### Current Test Menu vs Real Menu
+
+**Test Code (Currently Running):**
+```cpp
+// In FUN_0067a2a0() lines ~3960-4013
+static IDirect3DTexture9* menuBackground = nullptr;
+if (menuBackground == nullptr) {
+    menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);  // Purple
+}
+DrawTexturedQuad(menuBackground, 0, 0, 800, 600, 0xFFFFFFFF);
 ```
 
-## DECOMPILATION WORKFLOW:
+**Real Menu Code (Implemented but needs .mem parser):**
+```cpp
+// In FUN_00473590() state 4, lines ~5610-5642
+TextureResourceEntry menuTexture;
+FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");  // Load .mem file!
+// menuTexture.textureData would have IDirect3DTexture9* if parser worked
+```
 
-For each function above:
+## NEXT STEPS: Implement .mem Parser
 
-1. **Find in Ghidra output**:
-   ```bash
-   grep -n "FUN_XXXXXXXX at XXXXXXXX" hp_cleaned.c
-   sed -n 'LINE_NUMBER,LINE_NUMBER+200p' hp_cleaned.c
-   ```
+### Phase 1: Get Sample .mem Files (CRITICAL FIRST STEP)
 
-2. **Analyze the function**:
-   - Understand what it does
-   - Identify all called functions
-   - Map DAT_XXXXXXXX to proper global variables
-   - Identify vtable offsets for D3D device calls
+The game installation should have .mem files. Need to locate them.
 
-3. **Add to harry-potter.cpp**:
-   - Add function with proper signature
-   - Comment "WELL DEFINED FUNCTION, NOT A STUB"
-   - Add detailed comments explaining the code
-   - Include original address in comments
-   - Add forward declarations for any new functions
+**Option A: From Installed Game**
+Look for these files in game directory:
+- `packshot_2_mainmenu.mem` (main menu background)
+- `newgame_2_mainmenu.mem` (new game menu)
+- `main_menu_newgame.mem` (transition texture)
 
-4. **Handle dependencies**:
-   - For each called function not yet in harry-potter.cpp:
-     - Add forward declaration with address comment
-     - OR implement it as a stub
-     - OR decompile it if critical
+Likely locations:
+- Game install directory
+- Data/ subdirectory
+- Movies/ subdirectory
+- Archive files (.pak, .dat, .big, etc.)
 
-5. **Compile and test**:
-   ```bash
-   make
-   ```
+**Option B: Extract from hp.exe**
+.mem files might be embedded in executable or archives.
 
-6. **Commit**:
-   ```bash
-   git add harry-potter.cpp README.md
-   git commit -m "Implemented {FUNCTION_NAME}"
-   ```
+**TODO:** Search for .mem files first before implementing parser!
 
-## IMPORTANT NOTES:
+### Phase 2: Analyze .mem Binary Format
 
-### D3D Device Vtable Offsets:
-The game uses `g_pD3DDevice` (at 0x00bf1920) for all rendering.
+Once you have a sample .mem file:
 
-Common vtable offsets:
-- +0x0c = TestCooperativeLevel (check device state)
-- +0x10 = GetDeviceCaps
-- +0x40 = Reset (device lost recovery)
-- +0x44 = Present (show frame)
-- +0xa4 = BeginScene
-- +0xa8 = EndScene
-- +0xac = Clear
-- Many more for SetTexture, DrawPrimitive, etc.
+```bash
+# Examine file with hex editor
+xxd packshot_2_mainmenu.mem | head -50
 
-### Global Variables:
-- `g_pD3DDevice` (0x00bf1920) = IDirect3DDevice9* device
-- `DAT_00bf19b8` = Frame counter
-- `DAT_00bf18aa` = Device lost flag
-- Map other DAT_XXXXXXXX as you encounter them
+# Look for:
+# - Header signature/magic number
+# - Width/height values
+# - Pixel format indicators
+# - Data offset
+```
 
-### Stub Functions:
-If a called function is complex and not critical for basic rendering:
-- Create a stub that does nothing or returns success
-- Add TODO comment
-- Come back to it later
+**What to identify:**
+1. Header structure (first ~64 bytes usually)
+2. Width and height (likely 2-4 bytes each)
+3. Pixel format (RGB, ARGB, DXT compressed, etc.)
+4. Mipmap count
+5. Pixel data location and size
 
-### Incremental Progress:
-- Start with FUN_0067d310 (simplest of the three)
-- Then FUN_0067d460
-- Finally FUN_0067b320 (most complex)
-- Each function might require decompiling 5-10 helper functions
+### Phase 3: Implement .mem Parser
 
-## GUIDELINES:
+Create new functions in harry-potter.cpp:
 
-Do not use raw addresses, either use a global variable or a reference to a local object.
-Import libraries if needed, dont use IAT raw addresses.
-Don't implement things like a exception handler if it's already handled by C++ runtime.
-Make use of "TODO" comments, and make sure you complete TODOs too when possible.
-Document your progress - update RENDERING_PLAN.md with what works.
+```cpp
+// Structure for parsed .mem data
+struct MemTextureData {
+    int width;
+    int height;
+    D3DFORMAT format;
+    int mipLevels;
+    byte* pixelData;
+    size_t dataSize;
+};
+
+// Parse .mem file from memory
+MemTextureData* ParseMemFile(const byte* fileData, size_t fileSize);
+
+// Create D3D texture from parsed .mem data
+IDirect3DTexture9* CreateTextureFromMem(MemTextureData* memData);
+
+// Free parsed data
+void FreeMemData(MemTextureData* memData);
+```
+
+**Implementation steps:**
+1. Read header, extract dimensions and format
+2. Validate data size matches expected
+3. Create D3D texture with proper format
+4. Lock texture, copy pixel data
+5. Unlock and return texture
+
+### Phase 4: Integrate with Texture Loading
+
+Modify `FUN_0061efa0` to actually load .mem files:
+
+```cpp
+void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceName)
+{
+    // Current code initializes structure
+    // ...
+
+    // TODO: Add actual loading
+    if (resourceName != nullptr) {
+        outEntry->resourceName = resourceName;
+
+        // Load .mem file
+        char filename[256];
+        sprintf(filename, "%s.mem", resourceName);
+
+        // Read file into memory
+        byte* fileData = LoadFileIntoMemory(filename, &fileSize);
+        if (fileData != nullptr) {
+            // Parse .mem format
+            MemTextureData* memData = ParseMemFile(fileData, fileSize);
+
+            // Create D3D texture
+            IDirect3DTexture9* texture = CreateTextureFromMem(memData);
+
+            // Store in entry
+            outEntry->textureData = texture;
+            outEntry->typeFlag = 1;  // Texture type
+
+            // Cleanup
+            FreeMemData(memData);
+            free(fileData);
+        }
+    }
+}
+```
+
+### Phase 5: Replace Test Code with Real Menu
+
+Once .mem loading works, modify the test menu code:
+
+**Change this (lines ~3960-4013 in FUN_0067a2a0):**
+```cpp
+// Current test code
+static IDirect3DTexture9* menuBackground = nullptr;
+if (menuBackground == nullptr) {
+    menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);
+}
+```
+
+**To this:**
+```cpp
+// Real menu using loaded texture
+static IDirect3DTexture9* menuBackground = nullptr;
+static bool menuTextureLoaded = false;
+
+if (!menuTextureLoaded) {
+    TextureResourceEntry menuTexture;
+    FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");
+    if (menuTexture.textureData != nullptr) {
+        menuBackground = (IDirect3DTexture9*)menuTexture.textureData;
+        menuTextureLoaded = true;
+    }
+}
+```
+
+## WHERE TO FIND THINGS
+
+### Decompiled Code Location
+All decompiled Ghidra output:
+`/home/heap/Documents/HarryPotterAndTheOrderOfThePhoenix/GhidraMethodAttempt2/hp_cleaned.c`
+
+**To find a function:**
+```bash
+cd /home/heap/Documents/HarryPotterAndTheOrderOfThePhoenix/GhidraMethodAttempt2
+grep -n "Function: FUN_0061efa0 at" hp_cleaned.c
+```
+
+### Current Implementation
+Main file: `harry-potter.cpp`
+- Lines 1354-1363: Menu function forward declarations
+- Lines 5276-5658: Complete menu system implementation
+- Lines 5304-5312: TextureResourceEntry structure
+- Lines 5359-5385: FUN_0061efa0 (texture loader)
+- Lines 5410-5423: FUN_0061ed00 (file loader)
+- Lines 5537-5658: FUN_00473590 (menu state machine)
+
+### Documentation
+**READ THESE FIRST:**
+1. **MEM_FORMAT_ANALYSIS.md** - Understanding texture system
+2. **MENU_IMPLEMENTATION_SUMMARY.md** - What was implemented
+3. **RENDERING_PLAN.md** - Current rendering status
+
+### Test Code Location
+Current test menu: `harry-potter.cpp` lines ~3960-4013 (in FUN_0067a2a0)
+
+## DECOMPILATION WORKFLOW (For Other Functions)
+
+If you need to decompile more functions:
+
+1. **Find in Ghidra output:**
+```bash
+grep -n "FUN_XXXXXXXX at XXXXXXXX" hp_cleaned.c
+sed -n 'LINE,LINE+200p' hp_cleaned.c
+```
+
+2. **Analyze and implement:**
+- Understand what it does
+- Map DAT_XXXXXXXX to global variables
+- Add to harry-potter.cpp with original address
+- Mark as "WELL DEFINED FUNCTION, NOT A STUB"
+
+3. **Compile and test:**
+```bash
+make
+```
+
+4. **Commit:**
+```bash
+git add harry-potter.cpp README.md
+git commit -m "Implemented {FUNCTION_NAME}"
+```
+
+## IMPORTANT GUIDELINES
+
+### Code Style
+- Always include original address in comments
+- Use exact function signatures from decompilation
+- Preserve original structure and logic
+- Add TODO comments for unimplemented parts
+
+### Testing
+- Compile after each change: `make`
+- Test renders correctly (vertex buffers work)
+- Document what works in RENDERING_PLAN.md
+
+### Memory Management
+- .mem files can be large (1-4MB for textures)
+- Free file data after parsing
+- Don't leak texture resources
+
+### File I/O
+Use standard C file operations:
+```cpp
+FILE* f = fopen(filename, "rb");
+fseek(f, 0, SEEK_END);
+size_t size = ftell(f);
+fseek(f, 0, SEEK_SET);
+byte* data = (byte*)malloc(size);
+fread(data, 1, size, f);
+fclose(f);
+```
+
+## DEBUGGING TIPS
+
+### If .mem parser fails:
+1. Check file exists and is readable
+2. Verify header matches expected format
+3. Print dimensions, format values
+4. Check pixel data size calculation
+5. Try simpler test: create texture with known dimensions
+
+### If texture doesn't display:
+1. Verify texture pointer is valid
+2. Check texture dimensions are power-of-2 (or hardware supports NPOT)
+3. Ensure pixel format is supported (A8R8G8B8 is safest)
+4. Verify DrawTexturedQuad is called with correct coordinates
+
+### If menu state machine doesn't trigger:
+1. Menu state is currently hardcoded to 0 (line 5550)
+2. Need to properly initialize menu state structure
+3. Global variables need correct initialization
+
+## SUMMARY
+
+**You are here:** Menu system architecture complete, test menu displays
+
+**Next step:** Implement .mem parser to load actual game textures
+
+**Priority:**
+1. Locate .mem files from game installation
+2. Analyze binary format of one .mem file
+3. Implement parser
+4. Integrate with FUN_0061efa0
+5. Replace test graphics with real menu background
+
+**Expected result:** Window displays actual game menu background ("packshot_2_mainmenu.mem")
+
+**Documentation:** All architecture is documented, just need binary format details
+
+Good luck! The hard part (architecture) is done. Now just need to parse the binary format.
