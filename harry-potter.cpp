@@ -1218,6 +1218,25 @@ static DWORD g_CurrentFVF = 0;
 static DWORD g_CurrentTexture = 0;
 
 // ============================================================================
+// BIGF ARCHIVE STRUCTURES (must be defined before globals that use them)
+// ============================================================================
+
+// Structure: BIGFFileEntry - Represents a file entry in a BIGF archive
+struct BIGFFileEntry {
+    uint32_t offset;       // File offset in archive
+    uint32_t size;         // File size in bytes
+    char name[256];        // File name (null-terminated)
+};
+
+// Structure: BIGFArchive - Represents an opened BIGF archive
+struct BIGFArchive {
+    FILE* file;                     // File handle
+    uint32_t numFiles;              // Number of files in archive
+    BIGFFileEntry* entries;         // Array of file entries
+    char archivePath[512];          // Path to archive file
+};
+
+// ============================================================================
 // LANGUAGE SELECTION MENU GLOBALS
 // ============================================================================
 
@@ -1248,6 +1267,17 @@ static char g_SelectedLanguage[8] = "EN-US";  // Current language (default Engli
 static int g_LanguageMenuState = 0;            // 0=show menu, 1=selected, 2=complete
 static int g_LanguageSelection = 0;            // Currently highlighted language (0-6)
 static bool g_LanguageMenuInitialized = false; // Has language menu been shown?
+
+// ============================================================================
+// BIGF ARCHIVE GLOBALS
+// ============================================================================
+
+// Opened BIGF archives for game resources
+static BIGFArchive* g_MoviesArchive = nullptr;  // movies.big - video files and cutscenes
+static BIGFArchive* g_DataArchive = nullptr;    // data.big - textures, models, etc.
+
+// Relative path to Game Files directory (adjust based on exe location)
+static const char* g_GameFilesPath = "../Harry_Potter_and_the_Order_of_the_Phoenix_Win_Preinstalled_EN/Game Files";
 
 // Current vertex shader cached value
 // Original address: 0x008ae1f8
@@ -1382,6 +1412,14 @@ void __cdecl UnloadFont(BitmapFont* font); // Helper - Release font
 void __cdecl DrawText(BitmapFont* font, const char* text, float x, float y, D3DCOLOR color); // Helper - Draw text string
 void __cdecl DrawTextCentered(BitmapFont* font, const char* text, float x, float y, float width, D3DCOLOR color); // Helper - Draw centered text
 float __cdecl GetTextWidth(BitmapFont* font, const char* text); // Helper - Get text width in pixels
+
+// EA BIGF Archive System
+// BIGF Archive functions (structures defined earlier in file at line ~1220)
+BIGFArchive* __cdecl OpenBIGFArchive(const char* archivePath); // Open a BIGF archive
+void __cdecl CloseBIGFArchive(BIGFArchive* archive); // Close a BIGF archive
+BIGFFileEntry* __cdecl FindFileInBIGF(BIGFArchive* archive, const char* filename); // Find a file by name
+void* __cdecl ExtractFileFromBIGF(BIGFArchive* archive, const char* filename, uint32_t* outSize); // Extract file data
+void* __cdecl ExtractFileFromBIGFByEntry(BIGFArchive* archive, BIGFFileEntry* entry, uint32_t* outSize); // Extract by entry
 
 // Menu system functions
 // Structure: TextureResourceEntry - Used by FUN_0061efa0
@@ -5458,34 +5496,75 @@ void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceNa
     if (resourceName != nullptr) {
         outEntry->resourceName = resourceName;
 
-        // TODO: Look up in texture cache (thunk_FUN_00eb89ea)
-        // Original code would call texture manager here
+        // Open BIGF archives if not already open
+        if (g_MoviesArchive == nullptr) {
+            char archivePath[512];
+            sprintf(archivePath, "%s/movies.big", g_GameFilesPath);
+            g_MoviesArchive = OpenBIGFArchive(archivePath);
+        }
 
-        // TEMPORARY IMPLEMENTATION: Load from PNG file
-        // This demonstrates the architecture working while we implement
-        // proper .mem/.vp6 parsing and texture cache system.
-        //
-        // Try to load {resourceName}.png using our LoadTextureFromFile helper
-        char filename[256];
-        sprintf(filename, "%s.png", resourceName);
+        if (g_DataArchive == nullptr) {
+            char archivePath[512];
+            sprintf(archivePath, "%s/data.big", g_GameFilesPath);
+            g_DataArchive = OpenBIGFArchive(archivePath);
+        }
 
-        IDirect3DTexture9* texture = LoadTextureFromFile(filename);
-        if (texture != nullptr) {
-            // Successfully loaded PNG file
-            outEntry->textureData = texture;
-            outEntry->typeFlag = 1;  // 1 = texture (not video)
+        // Try to load from BIGF archives first
+        // Menu backgrounds are typically .vp6 video files in movies/neutral/
+        char vp6Path[256];
+        sprintf(vp6Path, "movies/neutral/%s.vp6", resourceName);
 
-            // Log success for debugging
+        void* fileData = nullptr;
+        uint32_t fileSize = 0;
+
+        // Try to extract from movies.big
+        if (g_MoviesArchive != nullptr) {
+            fileData = ExtractFileFromBIGF(g_MoviesArchive, vp6Path, &fileSize);
+        }
+
+        if (fileData != nullptr) {
+            // Successfully extracted VP6 file from archive
+            // For now, we just store a marker that we have the data
+            // TODO: Decode VP6 video or extract first frame
+            outEntry->textureData = fileData;  // Store raw VP6 data
+            outEntry->typeFlag = 0;  // 0 = video file
+
             char logMsg[512];
-            sprintf(logMsg, "FUN_0061efa0: Loaded texture '%s' from PNG file", resourceName);
+            sprintf(logMsg, "FUN_0061efa0: Extracted '%s' from BIGF archive (%u bytes)",
+                    vp6Path, fileSize);
             LogMessage(logMsg);
+
+            // TODO: We should decode the VP6 and create a D3D texture from it
+            // For now, create a placeholder texture so menu still shows
+            IDirect3DTexture9* placeholderTexture = CreateSimpleTexture(1024, 768, 0xFF2a1d4e);
+            if (placeholderTexture != nullptr) {
+                // Free the VP6 data for now and use placeholder
+                free(fileData);
+                outEntry->textureData = placeholderTexture;
+                outEntry->typeFlag = 1;  // Mark as texture
+                LogMessage("FUN_0061efa0: Using placeholder texture (VP6 decoding not yet implemented)");
+            }
         } else {
-            // File not found, set flags but leave textureData null
-            outEntry->typeFlag = 1;  // Still a texture type
+            // Fallback: Try to load PNG file for testing
+            char pngFilename[256];
+            sprintf(pngFilename, "%s.png", resourceName);
 
-            char logMsg[512];
-            sprintf(logMsg, "FUN_0061efa0: Failed to load '%s' (file not found)", filename);
-            LogMessage(logMsg);
+            IDirect3DTexture9* texture = LoadTextureFromFile(pngFilename);
+            if (texture != nullptr) {
+                outEntry->textureData = texture;
+                outEntry->typeFlag = 1;  // 1 = texture
+
+                char logMsg[512];
+                sprintf(logMsg, "FUN_0061efa0: Loaded '%s' from PNG fallback", resourceName);
+                LogMessage(logMsg);
+            } else {
+                // No file found at all - use programmatic texture
+                outEntry->typeFlag = 1;
+
+                char logMsg[512];
+                sprintf(logMsg, "FUN_0061efa0: Failed to load '%s' (not in archives or PNG)", resourceName);
+                LogMessage(logMsg);
+            }
         }
     }
 }
@@ -5612,6 +5691,279 @@ void __cdecl FUN_0050b930(int param1, int param2)
     // TODO: Implement unknown menu function
     // Stub: Do nothing for now
     return;
+}
+
+// ============================================================================
+// EA BIGF Archive System Implementation
+// ============================================================================
+//
+// EA BIGF is a custom archive format used by Electronic Arts games.
+// The format stores multiple files in a single archive with an index.
+//
+// Format Structure:
+// - Header: "BIGF" magic (4 bytes)
+// - Archive size (4 bytes, big-endian)
+// - Number of files (4 bytes, big-endian)
+// - Data section size (4 bytes, big-endian)
+// - File Index: For each file:
+//   - Offset (4 bytes, big-endian)
+//   - Size (4 bytes, big-endian)
+//   - Name (null-terminated string)
+// - File Data: Raw file contents
+// ============================================================================
+
+// Helper: Read big-endian uint32
+static uint32_t ReadBigEndianUInt32(FILE* file) {
+    uint8_t bytes[4];
+    fread(bytes, 1, 4, file);
+    return ((uint32_t)bytes[0] << 24) |
+           ((uint32_t)bytes[1] << 16) |
+           ((uint32_t)bytes[2] << 8) |
+           ((uint32_t)bytes[3]);
+}
+
+// ============================================================================
+// Function: OpenBIGFArchive
+//
+// Opens and parses a BIGF archive file, reading the file index.
+//
+// Parameters:
+//   archivePath - Path to the .big archive file
+//
+// Returns:
+//   Pointer to BIGFArchive structure, or nullptr on failure
+// ============================================================================
+
+BIGFArchive* __cdecl OpenBIGFArchive(const char* archivePath)
+{
+    if (archivePath == nullptr) {
+        LogMessage("OpenBIGFArchive: NULL archive path");
+        return nullptr;
+    }
+
+    // Open archive file
+    FILE* file = fopen(archivePath, "rb");
+    if (file == nullptr) {
+        char logMsg[512];
+        sprintf(logMsg, "OpenBIGFArchive: Failed to open '%s'", archivePath);
+        LogMessage(logMsg);
+        return nullptr;
+    }
+
+    // Read and verify magic number
+    char magic[4];
+    fread(magic, 1, 4, file);
+    if (memcmp(magic, "BIGF", 4) != 0) {
+        LogMessage("OpenBIGFArchive: Invalid magic number (not a BIGF archive)");
+        fclose(file);
+        return nullptr;
+    }
+
+    // Read header
+    uint32_t archiveSize = ReadBigEndianUInt32(file);
+    uint32_t numFiles = ReadBigEndianUInt32(file);
+    uint32_t dataSize = ReadBigEndianUInt32(file);
+
+    char logMsg[512];
+    sprintf(logMsg, "OpenBIGFArchive: '%s' - %u files, archive size: %u bytes",
+            archivePath, numFiles, archiveSize);
+    LogMessage(logMsg);
+
+    // Allocate archive structure
+    BIGFArchive* archive = (BIGFArchive*)malloc(sizeof(BIGFArchive));
+    if (archive == nullptr) {
+        LogMessage("OpenBIGFArchive: Failed to allocate archive structure");
+        fclose(file);
+        return nullptr;
+    }
+
+    archive->file = file;
+    archive->numFiles = numFiles;
+    strncpy(archive->archivePath, archivePath, sizeof(archive->archivePath) - 1);
+    archive->archivePath[sizeof(archive->archivePath) - 1] = '\0';
+
+    // Allocate file entries array
+    archive->entries = (BIGFFileEntry*)malloc(sizeof(BIGFFileEntry) * numFiles);
+    if (archive->entries == nullptr) {
+        LogMessage("OpenBIGFArchive: Failed to allocate file entries");
+        fclose(file);
+        free(archive);
+        return nullptr;
+    }
+
+    // Read file index
+    for (uint32_t i = 0; i < numFiles; i++) {
+        // Read offset and size
+        archive->entries[i].offset = ReadBigEndianUInt32(file);
+        archive->entries[i].size = ReadBigEndianUInt32(file);
+
+        // Read filename (null-terminated)
+        int nameIndex = 0;
+        while (nameIndex < 255) {
+            int c = fgetc(file);
+            if (c == EOF || c == 0) {
+                break;
+            }
+            archive->entries[i].name[nameIndex++] = (char)c;
+        }
+        archive->entries[i].name[nameIndex] = '\0';
+    }
+
+    sprintf(logMsg, "OpenBIGFArchive: Successfully opened '%s' with %u files",
+            archivePath, numFiles);
+    LogMessage(logMsg);
+
+    return archive;
+}
+
+// ============================================================================
+// Function: CloseBIGFArchive
+//
+// Closes a BIGF archive and frees all associated resources.
+//
+// Parameters:
+//   archive - Pointer to BIGFArchive structure
+// ============================================================================
+
+void __cdecl CloseBIGFArchive(BIGFArchive* archive)
+{
+    if (archive == nullptr) {
+        return;
+    }
+
+    if (archive->file != nullptr) {
+        fclose(archive->file);
+    }
+
+    if (archive->entries != nullptr) {
+        free(archive->entries);
+    }
+
+    free(archive);
+}
+
+// ============================================================================
+// Function: FindFileInBIGF
+//
+// Searches for a file in the BIGF archive by name (case-insensitive).
+//
+// Parameters:
+//   archive - Pointer to BIGFArchive structure
+//   filename - Name of file to find (e.g., "movies/neutral/packshot_2_mainmenu.vp6")
+//
+// Returns:
+//   Pointer to BIGFFileEntry if found, nullptr otherwise
+// ============================================================================
+
+BIGFFileEntry* __cdecl FindFileInBIGF(BIGFArchive* archive, const char* filename)
+{
+    if (archive == nullptr || filename == nullptr) {
+        return nullptr;
+    }
+
+    // Search for file (case-insensitive)
+    for (uint32_t i = 0; i < archive->numFiles; i++) {
+        if (_stricmp(archive->entries[i].name, filename) == 0) {
+            char logMsg[512];
+            sprintf(logMsg, "FindFileInBIGF: Found '%s' at offset 0x%08x, size %u bytes",
+                    filename, archive->entries[i].offset, archive->entries[i].size);
+            LogMessage(logMsg);
+            return &archive->entries[i];
+        }
+    }
+
+    char logMsg[512];
+    sprintf(logMsg, "FindFileInBIGF: File '%s' not found in archive", filename);
+    LogMessage(logMsg);
+    return nullptr;
+}
+
+// ============================================================================
+// Function: ExtractFileFromBIGFByEntry
+//
+// Extracts file data from the BIGF archive using a file entry.
+//
+// Parameters:
+//   archive - Pointer to BIGFArchive structure
+//   entry - Pointer to BIGFFileEntry
+//   outSize - Output parameter for file size (can be nullptr)
+//
+// Returns:
+//   Pointer to allocated buffer containing file data, or nullptr on failure
+//   Caller is responsible for freeing the returned buffer with free()
+// ============================================================================
+
+void* __cdecl ExtractFileFromBIGFByEntry(BIGFArchive* archive, BIGFFileEntry* entry, uint32_t* outSize)
+{
+    if (archive == nullptr || entry == nullptr || archive->file == nullptr) {
+        return nullptr;
+    }
+
+    // Seek to file offset
+    if (fseek(archive->file, entry->offset, SEEK_SET) != 0) {
+        char logMsg[512];
+        sprintf(logMsg, "ExtractFileFromBIGF: Failed to seek to offset 0x%08x for '%s'",
+                entry->offset, entry->name);
+        LogMessage(logMsg);
+        return nullptr;
+    }
+
+    // Allocate buffer for file data
+    void* data = malloc(entry->size);
+    if (data == nullptr) {
+        char logMsg[512];
+        sprintf(logMsg, "ExtractFileFromBIGF: Failed to allocate %u bytes for '%s'",
+                entry->size, entry->name);
+        LogMessage(logMsg);
+        return nullptr;
+    }
+
+    // Read file data
+    size_t bytesRead = fread(data, 1, entry->size, archive->file);
+    if (bytesRead != entry->size) {
+        char logMsg[512];
+        sprintf(logMsg, "ExtractFileFromBIGF: Read %zu bytes but expected %u for '%s'",
+                bytesRead, entry->size, entry->name);
+        LogMessage(logMsg);
+        free(data);
+        return nullptr;
+    }
+
+    if (outSize != nullptr) {
+        *outSize = entry->size;
+    }
+
+    char logMsg[512];
+    sprintf(logMsg, "ExtractFileFromBIGF: Successfully extracted '%s' (%u bytes)",
+            entry->name, entry->size);
+    LogMessage(logMsg);
+
+    return data;
+}
+
+// ============================================================================
+// Function: ExtractFileFromBIGF
+//
+// Finds and extracts a file from the BIGF archive by name.
+//
+// Parameters:
+//   archive - Pointer to BIGFArchive structure
+//   filename - Name of file to extract
+//   outSize - Output parameter for file size (can be nullptr)
+//
+// Returns:
+//   Pointer to allocated buffer containing file data, or nullptr on failure
+//   Caller is responsible for freeing the returned buffer with free()
+// ============================================================================
+
+void* __cdecl ExtractFileFromBIGF(BIGFArchive* archive, const char* filename, uint32_t* outSize)
+{
+    BIGFFileEntry* entry = FindFileInBIGF(archive, filename);
+    if (entry == nullptr) {
+        return nullptr;
+    }
+
+    return ExtractFileFromBIGFByEntry(archive, entry, outSize);
 }
 
 // ============================================================================

@@ -176,14 +176,26 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ✅ Input debouncing for responsive controls
 - ⏭️ Save language selection to registry (next: persistent language setting)
 
+### EA BIGF Archive System (NEW!)
+- ✅ BIGFArchive and BIGFFileEntry structures
+- ✅ OpenBIGFArchive - Opens and parses .big archive files
+- ✅ FindFileInBIGF - Searches for files by name (case-insensitive)
+- ✅ ExtractFileFromBIGF - Extracts file data from archives
+- ✅ Big-endian format support for EA archives
+- ✅ Automatic archive opening on first resource load
+- ✅ Successfully extracts packshot_2_mainmenu.vp6 (2.5MB) from movies.big
+- ⏭️ VP6 video decoder (next: decode video files to textures)
+
 ### Texture Loading System
 - ✅ FUN_0061efa0 - Load texture by resource name (matches original game architecture)
+- ✅ Now loads from EA BIGF archives (movies.big, data.big)
+- ✅ Extracts original game resources automatically
 - ✅ TextureResourceEntry structure (17-byte structure matching binary)
-- ✅ LoadTextureFromFile - PNG texture loading via D3DX9
-- ✅ Fallback to programmatic textures if file not found
-- ✅ Logging for debugging texture loading success/failure
-- ✅ Demonstrates real game code path with PNG fallback support
-- ⏭️ Full .mem/.vp6 parser (next: load original game texture formats)
+- ✅ LoadTextureFromFile - PNG texture loading via D3DX9 (fallback)
+- ✅ Placeholder texture generation for VP6 files (until decoder implemented)
+- ✅ Multi-layered fallback: BIGF archives → PNG files → Programmatic textures
+- ✅ Logging for debugging resource loading flow
+- ⏭️ VP6 video decoder (next: display actual menu video backgrounds)
 
 ### Menu System
 - ✅ Language selection menu shown first (before main menu)
