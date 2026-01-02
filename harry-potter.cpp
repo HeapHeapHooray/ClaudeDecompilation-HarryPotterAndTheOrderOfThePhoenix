@@ -1228,6 +1228,20 @@ static DWORD g_BufferResetState1 = 0;
 static DWORD g_BufferResetState2 = 0;
 
 // ============================================================================
+// RENDER STATE AND SAMPLER STATE GLOBALS
+// ============================================================================
+
+// Render state cache array (256 possible render states)
+// Original address: 0x00af1304
+// Indexed by D3DRENDERSTATETYPE enum
+static DWORD g_RenderStateCache[256] = {0};
+
+// Sampler state cache array (8 samplers * 32 states each)
+// Original address: 0x009d2ca0
+// Indexed as: [sampler * 32 + state_type]
+static DWORD g_SamplerStateCache[8 * 32] = {0};
+
+// ============================================================================
 // D3D DEVICE MANAGER STRUCTURES AND GLOBALS
 // ============================================================================
 // The D3D device manager is a singleton object that manages the Direct3D
@@ -1299,6 +1313,8 @@ HRESULT __cdecl FUN_0067ee50(DWORD fvf); // 0x0067ee50 - Sets FVF (Fixed Functio
 HRESULT __cdecl FUN_0067ed70(DWORD texture, BYTE lookupFlag); // 0x0067ed70 - Sets texture for slot 0
 HRESULT __cdecl FUN_0067ee00(DWORD vertexShader); // 0x0067ee00 - Sets vertex shader
 void __cdecl FUN_00684e10(); // 0x00684e10 - Resets buffer state variables
+HRESULT __cdecl FUN_0067eca0(DWORD stateType, DWORD value); // 0x0067eca0 - Sets render state with caching
+HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value); // 0x0067ec40 - Sets sampler state with caching
 
 // ============================================================================
 // Function: FUN_00615080
@@ -2682,6 +2698,143 @@ void __cdecl FUN_00684e10() {
     // Reset buffer state variables
     g_BufferResetState1 = 0;  // DAT_009a78bc
     g_BufferResetState2 = 0;  // DAT_00af12e4
+}
+
+// ============================================================================
+// Function: FUN_0067eca0
+// Original Address: 0x0067eca0
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Sets a render state on the D3D device with caching.
+//
+// This function wraps IDirect3DDevice9::SetRenderState() with caching to avoid
+// redundant API calls. Render states control how the D3D device renders geometry:
+// alpha blending, depth testing, culling, fill modes, fog, lighting, etc.
+//
+// Parameters:
+//   stateType - D3DRENDERSTATETYPE enum value (e.g., D3DRS_ZENABLE, D3DRS_ALPHABLENDENABLE)
+//   value - State value (meaning depends on state type)
+//
+// Common Render States:
+//   D3DRS_ZENABLE (7) - Depth testing enable/disable
+//   D3DRS_FILLMODE (8) - Fill mode (solid, wireframe, point)
+//   D3DRS_CULLMODE (22) - Culling mode (none, CW, CCW)
+//   D3DRS_ALPHABLENDENABLE (27) - Alpha blending enable/disable
+//   D3DRS_SRCBLEND (19) - Source blend factor
+//   D3DRS_DESTBLEND (20) - Destination blend factor
+//   D3DRS_LIGHTING (137) - Fixed-function lighting enable/disable
+//
+// Returns:
+//   HRESULT from SetRenderState call, or 0 if cached value matches
+//
+// D3D API:
+//   IDirect3DDevice9::SetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
+//   vtable offset +0x104 (260 decimal, method 65)
+// ============================================================================
+
+HRESULT __cdecl FUN_0067eca0(DWORD stateType, DWORD value) {
+    // Original address: 0x0067eca0
+
+    HRESULT result = 0;
+
+    // Check if state is already set (caching optimization)
+    // State cache is indexed by state type
+    if (g_RenderStateCache[stateType] != value) {
+        if (g_pD3DDevice == nullptr) {
+            return E_FAIL;
+        }
+
+        // Set render state via vtable
+        // IDirect3DDevice9::SetRenderState(D3DRENDERSTATETYPE State, DWORD Value)
+        // vtable offset +0x104 (method 65)
+        typedef HRESULT (__stdcall *SetRenderStateFunc)(
+            IDirect3DDevice9* device,
+            DWORD State,
+            DWORD Value
+        );
+
+        SetRenderStateFunc SetRenderState = (SetRenderStateFunc)(*(void***)g_pD3DDevice)[65];
+        result = SetRenderState(g_pD3DDevice, stateType, value);
+
+        // Update cached value
+        g_RenderStateCache[stateType] = value;
+    }
+
+    return result;
+}
+
+// ============================================================================
+// Function: FUN_0067ec40
+// Original Address: 0x0067ec40
+//
+// WELL DEFINED FUNCTION, NOT A STUB
+//
+// Sets a sampler state on the D3D device with caching.
+//
+// This function wraps IDirect3DDevice9::SetSamplerState() with caching to avoid
+// redundant API calls. Sampler states control how textures are sampled/filtered:
+// filtering modes, addressing modes, mip-mapping, anisotropy, etc.
+//
+// Parameters:
+//   sampler - Sampler stage index (0-7 for D3D9)
+//   stateType - D3DSAMPLERSTATETYPE enum value (e.g., D3DSAMP_MINFILTER, D3DSAMP_ADDRESSU)
+//   value - State value (meaning depends on state type)
+//
+// Common Sampler States:
+//   D3DSAMP_ADDRESSU (1) - Texture addressing mode for U coordinate
+//   D3DSAMP_ADDRESSV (2) - Texture addressing mode for V coordinate
+//   D3DSAMP_ADDRESSW (3) - Texture addressing mode for W coordinate
+//   D3DSAMP_MINFILTER (5) - Minification filter (point, linear, anisotropic)
+//   D3DSAMP_MAGFILTER (6) - Magnification filter (point, linear)
+//   D3DSAMP_MIPFILTER (7) - Mip-map filter (none, point, linear)
+//   D3DSAMP_MAXANISOTROPY (10) - Maximum anisotropy level
+//
+// Returns:
+//   HRESULT from SetSamplerState call, or 0 if cached value matches
+//
+// D3D API:
+//   IDirect3DDevice9::SetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value)
+//   vtable offset +0x10c (268 decimal, method 67)
+//
+// Cache Layout:
+//   The cache is organized as: cache[sampler * 32 + stateType]
+//   This allows up to 32 different sampler states per sampler stage.
+// ============================================================================
+
+HRESULT __cdecl FUN_0067ec40(DWORD sampler, DWORD stateType, DWORD value) {
+    // Original address: 0x0067ec40
+
+    HRESULT result = 0;
+
+    // Calculate cache index: sampler * 32 + stateType
+    // The cache stores 32 states per sampler (8 samplers total)
+    DWORD cacheIndex = sampler * 32 + stateType;
+
+    // Check if state is already set (caching optimization)
+    if (g_SamplerStateCache[cacheIndex] != value) {
+        if (g_pD3DDevice == nullptr) {
+            return E_FAIL;
+        }
+
+        // Set sampler state via vtable
+        // IDirect3DDevice9::SetSamplerState(DWORD Sampler, D3DSAMPLERSTATETYPE Type, DWORD Value)
+        // vtable offset +0x10c (method 67)
+        typedef HRESULT (__stdcall *SetSamplerStateFunc)(
+            IDirect3DDevice9* device,
+            DWORD Sampler,
+            DWORD Type,
+            DWORD Value
+        );
+
+        SetSamplerStateFunc SetSamplerState = (SetSamplerStateFunc)(*(void***)g_pD3DDevice)[67];
+        result = SetSamplerState(g_pD3DDevice, sampler, stateType, value);
+
+        // Update cached value
+        g_SamplerStateCache[cacheIndex] = value;
+    }
+
+    return result;
 }
 
 // ============================================================================
