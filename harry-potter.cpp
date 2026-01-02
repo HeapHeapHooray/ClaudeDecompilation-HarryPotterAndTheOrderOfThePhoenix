@@ -3893,6 +3893,35 @@ void __cdecl FUN_0067a2a0() {
                 1.0f,           // Z (depth value)
                 0               // Stencil
             );
+
+            // Begin scene for rendering
+            // IDirect3DDevice9::BeginScene is at vtable offset +0xa4 (method index 41)
+            g_pD3DDevice->BeginScene();
+
+            // ===================================================================
+            // TEST RENDERING CODE
+            // ===================================================================
+            // Draw test colored rectangles to verify 2D rendering
+            DrawColoredQuad(50, 50, 200, 150, 0xFF0000FF);   // Blue rectangle
+            DrawColoredQuad(300, 50, 200, 150, 0xFFFF0000);  // Red rectangle
+            DrawColoredQuad(550, 50, 200, 150, 0xFF00FF00);  // Green rectangle
+
+            // Draw test text (will only work if font is loaded)
+            // For now, this will fail gracefully since we haven't loaded a font yet
+            // Uncomment when you have a font atlas file:
+            /*
+            static BitmapFont* g_TestFont = nullptr;
+            if (g_TestFont == nullptr) {
+                g_TestFont = LoadBitmapFont("font.png", 8, 16, 16);
+            }
+            if (g_TestFont != nullptr) {
+                DrawText(g_TestFont, "Hello World!", 100, 250, 0xFFFFFFFF);
+                DrawText(g_TestFont, "Red Text", 100, 280, 0xFFFF0000);
+                DrawText(g_TestFont, "Green Text", 100, 310, 0xFF00FF00);
+                DrawTextCentered(g_TestFont, "Centered Text", 200, 350, 400, 0xFFFFFF00);
+            }
+            */
+            // ===================================================================
         }
     }
 
