@@ -39,6 +39,7 @@
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "d3d9.lib")
+#pragma comment(lib, "d3dx9.lib")
 
 // Disable MSVC runtime checks for this file (we're implementing the CRT)
 #pragma runtime_checks("", off)
@@ -1337,6 +1338,8 @@ HRESULT __cdecl DrawIndexedPrimitiveWrapper(DWORD primitiveType, INT baseVertexI
 void __cdecl SetupUI2DRenderState(); // Helper - Configure render states for 2D UI rendering
 void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y, float width, float height, D3DCOLOR color); // Helper - Draw textured 2D quad
 void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOLOR color); // Helper - Draw solid color 2D quad
+IDirect3DTexture9* __cdecl LoadTextureFromFile(const char* filename); // Helper - Load texture from file using D3DX
+void __cdecl UnloadTexture(IDirect3DTexture9* texture); // Helper - Release texture
 
 // ============================================================================
 // Function: FUN_00615080
@@ -3316,6 +3319,134 @@ void __cdecl DrawTexturedQuad(IDirect3DTexture9* texture, float x, float y,
 
 void __cdecl DrawColoredQuad(float x, float y, float width, float height, D3DCOLOR color) {
     DrawTexturedQuad(nullptr, x, y, width, height, color);
+}
+
+// ============================================================================
+// TEXTURE LOADING SYSTEM
+// ============================================================================
+
+// D3DX Function typedefs
+typedef HRESULT (WINAPI *D3DXCreateTextureFromFileFunc)(
+    IDirect3DDevice9* pDevice,
+    const char* pSrcFile,
+    IDirect3DTexture9** ppTexture
+);
+
+typedef HRESULT (WINAPI *D3DXCreateTextureFromFileInMemoryFunc)(
+    IDirect3DDevice9* pDevice,
+    const void* pSrcData,
+    UINT SrcDataSize,
+    IDirect3DTexture9** ppTexture
+);
+
+// ============================================================================
+// Function: LoadTextureFromFile
+// Original Address: N/A (Helper function)
+//
+// Loads a texture from a file using D3DX9.
+//
+// This function uses D3DXCreateTextureFromFile to load textures from common
+// image formats (BMP, TGA, PNG, JPG, DDS, etc.). D3DX automatically handles:
+// - Format conversion to D3D-compatible formats
+// - Mipmap generation
+// - Power-of-two sizing (if needed)
+// - Alpha channel handling
+//
+// Parameters:
+//   filename - Path to texture file
+//
+// Returns:
+//   IDirect3DTexture9* - Pointer to created texture, or nullptr on failure
+//
+// Notes:
+//   - Requires D3DX9 library (d3dx9_43.dll or similar)
+//   - Caller must Release() the texture when done
+//   - For production, should use texture manager to cache textures
+//
+// Example:
+//   IDirect3DTexture9* menuBg = LoadTextureFromFile("menu_background.png");
+//   DrawTexturedQuad(menuBg, 0, 0, 800, 600, 0xFFFFFFFF);
+//   UnloadTexture(menuBg);
+// ============================================================================
+
+IDirect3DTexture9* __cdecl LoadTextureFromFile(const char* filename) {
+    if (g_pD3DDevice == nullptr || filename == nullptr) {
+        return nullptr;
+    }
+
+    // Load D3DX9 library dynamically
+    // This allows the game to work without D3DX9 installed (just won't load textures)
+    static HMODULE hD3DX9 = nullptr;
+    static D3DXCreateTextureFromFileFunc D3DXCreateTextureFromFilePtr = nullptr;
+
+    if (hD3DX9 == nullptr) {
+        // Try to load D3DX9 (try multiple versions)
+        const char* d3dx9_dlls[] = {
+            "d3dx9_43.dll",  // June 2010 SDK
+            "d3dx9_42.dll",  // February 2010
+            "d3dx9_41.dll",  // March 2009
+            "d3dx9_40.dll",  // November 2008
+            "d3dx9_39.dll",  // August 2008
+            "d3dx9_38.dll",  // March 2008
+            nullptr
+        };
+
+        for (int i = 0; d3dx9_dlls[i] != nullptr; i++) {
+            hD3DX9 = LoadLibraryA(d3dx9_dlls[i]);
+            if (hD3DX9 != nullptr) {
+                break;
+            }
+        }
+
+        if (hD3DX9 == nullptr) {
+            // D3DX9 not found
+            return nullptr;
+        }
+
+        // Get function pointer
+        D3DXCreateTextureFromFilePtr = (D3DXCreateTextureFromFileFunc)
+            GetProcAddress(hD3DX9, "D3DXCreateTextureFromFileA");
+
+        if (D3DXCreateTextureFromFilePtr == nullptr) {
+            FreeLibrary(hD3DX9);
+            hD3DX9 = nullptr;
+            return nullptr;
+        }
+    }
+
+    // Load texture
+    IDirect3DTexture9* pTexture = nullptr;
+    HRESULT hr = D3DXCreateTextureFromFilePtr(g_pD3DDevice, filename, &pTexture);
+
+    if (FAILED(hr)) {
+        return nullptr;
+    }
+
+    return pTexture;
+}
+
+// ============================================================================
+// Function: UnloadTexture
+// Original Address: N/A (Helper function)
+//
+// Releases a texture and frees its resources.
+//
+// Parameters:
+//   texture - Texture to release
+//
+// Returns:
+//   void
+//
+// Example:
+//   IDirect3DTexture9* tex = LoadTextureFromFile("button.png");
+//   // ... use texture ...
+//   UnloadTexture(tex);
+// ============================================================================
+
+void __cdecl UnloadTexture(IDirect3DTexture9* texture) {
+    if (texture != nullptr) {
+        texture->Release();
+    }
 }
 
 // ============================================================================
