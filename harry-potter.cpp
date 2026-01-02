@@ -1217,6 +1217,38 @@ static DWORD g_CurrentFVF = 0;
 // Original address: 0x008ae1f4
 static DWORD g_CurrentTexture = 0;
 
+// ============================================================================
+// LANGUAGE SELECTION MENU GLOBALS
+// ============================================================================
+
+// Language codes for the 7 supported languages
+static const char* g_SupportedLanguages[7] = {
+    "EN-US",  // English (US)
+    "FR-FR",  // French
+    "DE-DE",  // German
+    "IT-IT",  // Italian
+    "ES-ES",  // Spanish
+    "PL-PL",  // Polish
+    "RU-RU"   // Russian
+};
+
+// Language display names for UI
+static const char* g_LanguageNames[7] = {
+    "English",
+    "Francais",
+    "Deutsch",
+    "Italiano",
+    "Espanol",
+    "Polski",
+    "Russian"
+};
+
+// Language selection state
+static char g_SelectedLanguage[8] = "EN-US";  // Current language (default English)
+static int g_LanguageMenuState = 0;            // 0=show menu, 1=selected, 2=complete
+static int g_LanguageSelection = 0;            // Currently highlighted language (0-6)
+static bool g_LanguageMenuInitialized = false; // Has language menu been shown?
+
 // Current vertex shader cached value
 // Original address: 0x008ae1f8
 static DWORD g_CurrentVertexShader = 0;
@@ -1365,12 +1397,17 @@ struct TextureResourceEntry {
 
 void __cdecl FUN_0061efa0(TextureResourceEntry* outEntry, const char* resourceName); // 0x0061efa0 - Load texture by resource name
 void __cdecl FUN_0061ed00(int param1, int param2); // 0x0061ed00 - Video/texture file loader
+void __cdecl FUN_0061e290(void); // 0x0061e290 - Language initialization function
 void __cdecl FUN_00475e50(int param1); // 0x00475e50 - Menu helper function
 void __cdecl FUN_00475d50(); // 0x00475d50 - Menu helper function
 int __cdecl FUN_004eb3e0(int param1, int param2, const char* actionName); // 0x004eb3e0 - Creates menu action/button
 void __cdecl FUN_005fcff0(); // 0x005fcff0 - Menu action function
 void __cdecl FUN_0050b930(int param1, int param2); // 0x0050b930 - Unknown menu function
 int __thiscall FUN_00473590(int param1, int param2); // 0x00473590 - Main menu state machine
+
+// Language selection menu functions
+void __cdecl RenderLanguageSelectionMenu(BitmapFont* font); // Render the language selection UI
+bool __cdecl UpdateLanguageSelectionMenu(); // Update language selection (returns true when language selected)
 
 // ============================================================================
 // Function: FUN_00615080
@@ -3982,29 +4019,7 @@ void __cdecl FUN_0067a2a0() {
             // MENU RENDERING - Using real game architecture
             // ===================================================================
 
-            // Load menu background texture once using real game architecture
-            static IDirect3DTexture9* menuBackground = nullptr;
-            static bool menuTextureAttempted = false;
-
-            if (!menuTextureAttempted) {
-                menuTextureAttempted = true;
-
-                // Use the real game's texture loading system!
-                // This calls FUN_0061efa0 just like the game does in state 4
-                TextureResourceEntry menuTexture;
-                FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");
-
-                if (menuTexture.textureData != nullptr) {
-                    menuBackground = (IDirect3DTexture9*)menuTexture.textureData;
-                    LogMessage("Successfully loaded menu background via FUN_0061efa0");
-                } else {
-                    // Fallback to programmatic texture if PNG not found
-                    menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);
-                    LogMessage("Using fallback programmatic texture for menu");
-                }
-            }
-
-            // Create font once
+            // Create font once (needed for both language and main menu)
             static BitmapFont* menuFont = nullptr;
             if (menuFont == nullptr) {
                 // Create simple font texture programmatically
@@ -4023,27 +4038,89 @@ void __cdecl FUN_0067a2a0() {
                 }
             }
 
-            if (menuBackground != nullptr) {
-                // Draw full-screen textured background
-                DrawTexturedQuad(menuBackground, 0, 0, 800, 600, 0xFFFFFFFF);
+            // ===================================================================
+            // LANGUAGE SELECTION MENU (shown first, before main menu)
+            // ===================================================================
+
+            if (g_LanguageMenuState == 0) {
+                // Language selection is active - show language menu
+
+                // Draw dark background
+                static IDirect3DTexture9* bgTexture = nullptr;
+                if (bgTexture == nullptr) {
+                    bgTexture = CreateSimpleTexture(128, 128, 0xFF0a0520);  // Very dark purple
+                }
+                if (bgTexture != nullptr) {
+                    DrawTexturedQuad(bgTexture, 0, 0, 800, 600, 0xFFFFFFFF);
+                }
+
+                // Update language selection (check for input)
+                if (UpdateLanguageSelectionMenu()) {
+                    // Language was selected - transition to main menu
+                    g_LanguageMenuState = 2;  // Complete
+                    LogMessage("Language selection complete - transitioning to main menu");
+                }
+
+                // Render language selection UI
+                if (menuFont != nullptr) {
+                    RenderLanguageSelectionMenu(menuFont);
+                }
             }
+            // ===================================================================
+            // MAIN MENU (shown after language selection)
+            // ===================================================================
+            else if (g_LanguageMenuState >= 2) {
+                // Language selected - show main menu
 
-            // Draw menu title area (darker box at top)
-            DrawColoredQuad(100, 50, 600, 100, 0xAA000000);  // Semi-transparent black
+                // Load menu background texture once using real game architecture
+                static IDirect3DTexture9* menuBackground = nullptr;
+                static bool menuTextureAttempted = false;
 
-            // Draw menu option boxes
-            DrawColoredQuad(250, 200, 300, 50, 0x80404040);  // Option 1
-            DrawColoredQuad(250, 270, 300, 50, 0x80404040);  // Option 2
-            DrawColoredQuad(250, 340, 300, 50, 0x80404040);  // Option 3
-            DrawColoredQuad(250, 410, 300, 50, 0x80404040);  // Option 4
+                if (!menuTextureAttempted) {
+                    menuTextureAttempted = true;
 
-            // Draw menu text
-            if (menuFont != nullptr) {
-                DrawText(menuFont, "HARRY POTTER", 280, 80, 0xFFFFD700);  // Gold title
-                DrawText(menuFont, "New Game", 340, 215, 0xFFFFFFFF);
-                DrawText(menuFont, "Load Game", 330, 285, 0xFFFFFFFF);
-                DrawText(menuFont, "Options", 345, 355, 0xFFFFFFFF);
-                DrawText(menuFont, "Exit", 360, 425, 0xFFFFFFFF);
+                    // Use the real game's texture loading system!
+                    // This calls FUN_0061efa0 just like the game does in state 4
+                    TextureResourceEntry menuTexture;
+                    FUN_0061efa0(&menuTexture, "packshot_2_mainmenu");
+
+                    if (menuTexture.textureData != nullptr) {
+                        menuBackground = (IDirect3DTexture9*)menuTexture.textureData;
+                        LogMessage("Successfully loaded menu background via FUN_0061efa0");
+                    } else {
+                        // Fallback to programmatic texture if PNG not found
+                        menuBackground = CreateSimpleTexture(128, 128, 0xFF1a0d2e);
+                        LogMessage("Using fallback programmatic texture for menu");
+                    }
+                }
+
+                if (menuBackground != nullptr) {
+                    // Draw full-screen textured background
+                    DrawTexturedQuad(menuBackground, 0, 0, 800, 600, 0xFFFFFFFF);
+                }
+
+                // Draw menu title area (darker box at top)
+                DrawColoredQuad(100, 50, 600, 100, 0xAA000000);  // Semi-transparent black
+
+                // Draw menu option boxes
+                DrawColoredQuad(250, 200, 300, 50, 0x80404040);  // Option 1
+                DrawColoredQuad(250, 270, 300, 50, 0x80404040);  // Option 2
+                DrawColoredQuad(250, 340, 300, 50, 0x80404040);  // Option 3
+                DrawColoredQuad(250, 410, 300, 50, 0x80404040);  // Option 4
+
+                // Draw menu text
+                if (menuFont != nullptr) {
+                    DrawText(menuFont, "HARRY POTTER", 280, 80, 0xFFFFD700);  // Gold title
+                    DrawText(menuFont, "New Game", 340, 215, 0xFFFFFFFF);
+                    DrawText(menuFont, "Load Game", 330, 285, 0xFFFFFFFF);
+                    DrawText(menuFont, "Options", 345, 355, 0xFFFFFFFF);
+                    DrawText(menuFont, "Exit", 360, 425, 0xFFFFFFFF);
+
+                    // Display selected language in corner
+                    char langText[32];
+                    sprintf(langText, "Language: %s", g_SelectedLanguage);
+                    DrawText(menuFont, langText, 10, 570, 0xFF808080);
+                }
             }
 
             // ===================================================================
@@ -5339,6 +5416,8 @@ static int DAT_00c7d038 = 0;            // Condition flag
 static int DAT_00e6b32c = 0;            // UI/menu system pointer
 static int DAT_00e6b2dc = 0;            // Menu state pointer
 
+// NOTE: Language selection globals are defined earlier in the file (around line 1220)
+
 // ============================================================================
 // Function: FUN_0061efa0
 // Original Address: 0x0061efa0
@@ -5533,6 +5612,166 @@ void __cdecl FUN_0050b930(int param1, int param2)
     // TODO: Implement unknown menu function
     // Stub: Do nothing for now
     return;
+}
+
+// ============================================================================
+// Function: FUN_0061e290
+// Original Address: 0x0061e290
+//
+// Language initialization function. Copies the selected language code to
+// the current language buffer.
+//
+// SIMPLIFIED IMPLEMENTATION (original was more complex)
+//
+// In the original game, this function:
+// - Copies language code from registry/command line to active language buffer
+// - Updates localization system with new language
+//
+// Our implementation:
+// - Simply returns the currently selected language string
+// ============================================================================
+
+void __cdecl FUN_0061e290(void)
+{
+    // In the original, this copies language from storage to active buffer
+    // For now, we just ensure g_SelectedLanguage is set correctly
+    // The language is already in g_SelectedLanguage from menu selection
+
+    char logMsg[256];
+    sprintf(logMsg, "FUN_0061e290: Language initialized to '%s'", g_SelectedLanguage);
+    LogMessage(logMsg);
+}
+
+// ============================================================================
+// Function: RenderLanguageSelectionMenu
+//
+// Renders the language selection menu UI with 7 language options.
+//
+// NEW IMPLEMENTATION (not in original - simplified approach)
+//
+// Parameters:
+//   font - Bitmap font to use for rendering text
+//
+// Displays:
+// - Title "SELECT LANGUAGE"
+// - 7 language options in a vertical list
+// - Highlight on currently selected language
+// - Instructions at bottom
+// ============================================================================
+
+void __cdecl RenderLanguageSelectionMenu(BitmapFont* font)
+{
+    if (font == nullptr) {
+        return;
+    }
+
+    // Draw title
+    DrawText(font, "SELECT LANGUAGE", 250, 100, 0xFFFFD700);  // Gold title
+
+    // Draw language options (vertical list, centered)
+    int startY = 200;
+    int lineHeight = 50;
+
+    for (int i = 0; i < 7; i++) {
+        int y = startY + (i * lineHeight);
+
+        // Draw selection box for current language
+        if (i == g_LanguageSelection) {
+            // Highlighted - yellow/gold background
+            DrawColoredQuad(200, y - 5, 400, 40, 0xFFFFD700);
+            DrawText(font, g_LanguageNames[i], 220, y, 0xFF000000);  // Black text on gold
+        } else {
+            // Normal - semi-transparent gray background
+            DrawColoredQuad(200, y - 5, 400, 40, 0x80404040);
+            DrawText(font, g_LanguageNames[i], 220, y, 0xFFFFFFFF);  // White text
+        }
+    }
+
+    // Draw instructions
+    DrawText(font, "Use UP/DOWN arrows or W/S to select", 150, 550, 0xFFAAAAAA);
+    DrawText(font, "Press ENTER or SPACE to confirm", 180, 580, 0xFFAAAAAA);
+}
+
+// ============================================================================
+// Function: UpdateLanguageSelectionMenu
+//
+// Updates the language selection menu based on keyboard input.
+//
+// NEW IMPLEMENTATION (not in original - simplified approach)
+//
+// Returns:
+//   true if a language was selected (user pressed ENTER/SPACE)
+//   false if still selecting
+//
+// Input Handling:
+// - UP/W: Move selection up
+// - DOWN/S: Move selection down
+// - ENTER/SPACE: Confirm selection
+// ============================================================================
+
+bool __cdecl UpdateLanguageSelectionMenu()
+{
+    // Check for keyboard input using Windows API
+    // UP arrow or W key - move selection up
+    if ((GetAsyncKeyState(VK_UP) & 0x8000) || (GetAsyncKeyState('W') & 0x8000)) {
+        static DWORD lastUpPress = 0;
+        DWORD currentTime = GetTickCount();
+
+        // Debounce: only register key press if 200ms have passed
+        if (currentTime - lastUpPress > 200) {
+            g_LanguageSelection--;
+            if (g_LanguageSelection < 0) {
+                g_LanguageSelection = 6;  // Wrap to bottom
+            }
+            lastUpPress = currentTime;
+
+            LogMessage("Language selection: UP (index=%d)", g_LanguageSelection);
+        }
+    }
+
+    // DOWN arrow or S key - move selection down
+    if ((GetAsyncKeyState(VK_DOWN) & 0x8000) || (GetAsyncKeyState('S') & 0x8000)) {
+        static DWORD lastDownPress = 0;
+        DWORD currentTime = GetTickCount();
+
+        // Debounce: only register key press if 200ms have passed
+        if (currentTime - lastDownPress > 200) {
+            g_LanguageSelection++;
+            if (g_LanguageSelection > 6) {
+                g_LanguageSelection = 0;  // Wrap to top
+            }
+            lastDownPress = currentTime;
+
+            LogMessage("Language selection: DOWN (index=%d)", g_LanguageSelection);
+        }
+    }
+
+    // ENTER or SPACE - confirm selection
+    if ((GetAsyncKeyState(VK_RETURN) & 0x8000) || (GetAsyncKeyState(VK_SPACE) & 0x8000)) {
+        static DWORD lastEnterPress = 0;
+        DWORD currentTime = GetTickCount();
+
+        // Debounce: only register key press if 300ms have passed
+        if (currentTime - lastEnterPress > 300) {
+            // Copy selected language to g_SelectedLanguage
+            strcpy(g_SelectedLanguage, g_SupportedLanguages[g_LanguageSelection]);
+            g_LanguageMenuState = 1;  // Mark as selected
+            lastEnterPress = currentTime;
+
+            char logMsg[256];
+            sprintf(logMsg, "Language selected: %s (%s)",
+                    g_LanguageNames[g_LanguageSelection],
+                    g_SelectedLanguage);
+            LogMessage(logMsg);
+
+            // Initialize language system
+            FUN_0061e290();
+
+            return true;  // Language selected!
+        }
+    }
+
+    return false;  // Still selecting
 }
 
 // ============================================================================

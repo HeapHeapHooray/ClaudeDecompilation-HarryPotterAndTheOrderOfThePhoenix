@@ -165,7 +165,18 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ✅ Texture locking and pixel filling
 - ✅ Support for arbitrary texture sizes and colors
 
-### Texture Loading System (NEW!)
+### Language Selection Menu (NEW!)
+- ✅ FUN_0061e290 - Language initialization function
+- ✅ RenderLanguageSelectionMenu - Renders 7 language options
+- ✅ UpdateLanguageSelectionMenu - Keyboard input handling (UP/DOWN/W/S, ENTER/SPACE)
+- ✅ 7 supported languages: English, Français, Deutsch, Italiano, Español, Polski, Russian
+- ✅ Interactive selection with visual highlighting
+- ✅ Language codes: EN-US, FR-FR, DE-DE, IT-IT, ES-ES, PL-PL, RU-RU
+- ✅ Smooth transitions between language and main menu
+- ✅ Input debouncing for responsive controls
+- ⏭️ Save language selection to registry (next: persistent language setting)
+
+### Texture Loading System
 - ✅ FUN_0061efa0 - Load texture by resource name (matches original game architecture)
 - ✅ TextureResourceEntry structure (17-byte structure matching binary)
 - ✅ LoadTextureFromFile - PNG texture loading via D3DX9
@@ -175,19 +186,25 @@ This project contains decompiled C++ code from `hp.exe`, the Harry Potter and th
 - ⏭️ Full .mem/.vp6 parser (next: load original game texture formats)
 
 ### Menu System
+- ✅ Language selection menu shown first (before main menu)
 - ✅ Full-screen textured background rendering via FUN_0061efa0
 - ✅ Menu UI boxes with alpha blending
 - ✅ Text rendering for menu title and options
 - ✅ Layered composition (background → boxes → text)
 - ✅ Menu displays: "HARRY POTTER" title + 4 options (New Game, Load Game, Options, Exit)
-- ⏭️ Menu interaction (next: mouse/keyboard input and button states)
+- ✅ Selected language displayed in corner of main menu
+- ⏭️ Menu interaction (next: button click handling and menu transitions)
 
 ### Frame Presentation
 - ✅ Renders frames with proper pipeline (Clear, BeginScene, EndScene, Present)
 
-**The rendering pipeline is now COMPLETE and displays a functional game menu!**
+**The rendering pipeline is now COMPLETE with interactive language selection and main menu!**
 
-Running the executable will show a window with a complete menu interface featuring textured backgrounds, UI elements, and text rendering at ~60 FPS! The project now includes full 2D UI rendering capabilities ready for menu interaction.
+Running the executable will show:
+1. **Language Selection Menu** - Choose from 7 languages (UP/DOWN or W/S to navigate, ENTER/SPACE to select)
+2. **Main Menu** - After language selection, displays the classic Harry Potter menu with textured backgrounds, UI elements, and text rendering at ~60 FPS!
+
+The project now includes full interactive menu system with keyboard navigation!
 
 ## Current Implementation Status
 
@@ -205,8 +222,10 @@ WinMain now includes:
 Next Steps:
 - ✅ Menu rendering with textures and fonts (COMPLETED!)
 - ✅ Texture loading system with PNG fallback (COMPLETED!)
-- Add menu interaction (mouse/keyboard input, button hover/click states)
-- Implement menu state machine (menu navigation, state transitions)
+- ✅ Language selection menu with keyboard navigation (COMPLETED!)
+- Add main menu button interaction (mouse click, button hover/click states)
+- Implement menu state transitions (New Game, Load Game, Options)
+- Save/load language preference to/from registry
 - Improve font quality (proper character shapes instead of block glyphs)
 - Load original game assets (.mem texture format, .vp6 video files)
 - Implement full .mem/.vp6 parser and texture cache system
